@@ -19,6 +19,12 @@ func _ready() -> void:
 	_gem.mesh = mesh
 	_gem.material_override = Palette.mat(Palette.VIOLET, 3.0)
 	add_child(_gem)
+	var light := OmniLight3D.new()
+	light.light_color = Palette.VIOLET
+	light.light_energy = 1.2
+	light.omni_range = 2.5
+	add_child(light)
+	add_child(Effects.motes(Palette.VIOLET, 10, Vector3(0.3, 0.3, 0.3), 0.25, 0.05))
 
 
 func reset_state() -> void:
@@ -36,3 +42,4 @@ func temporal_tick(world: TemporalWorld, tick: int) -> void:
 		collected = true
 		visible = false
 		Sfx.play(&"shard")
+		get_parent().add_child(Effects.burst(Palette.VIOLET, 30, 0.9, position, 0.2))

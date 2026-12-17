@@ -4,11 +4,50 @@ extends RefCounted
 
 
 static func main_menu(game: Game) -> Control:
-	var parts := UIKit.screen(0.0)
-	var column := parts[1]
-	column.add_child(UIKit.label("REWIND", 96, Palette.CYAN))
-	column.add_child(UIKit.label("You can't change the past. You can only play with it.", 22, Palette.ECHO_BLUE))
-	column.add_child(_gap(24))
+	# Left panel over the live 3D backdrop: a navy fade so text stays readable.
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = UIKit.theme()
+	var shade := TextureRect.new()
+	shade.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	shade.offset_right = 760
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(Palette.NAVY_DEEP, 0.92), Color(Palette.NAVY_DEEP, 0.0)])
+	var fade_texture := GradientTexture2D.new()
+	fade_texture.gradient = fade
+	fade_texture.width = 256
+	fade_texture.height = 4
+	shade.texture = fade_texture
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	root.add_child(shade)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	margin.offset_right = 620
+	margin.add_theme_constant_override("margin_left", 80)
+	root.add_child(margin)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 14)
+	margin.add_child(column)
+	var chapter := UIKit.label("CHAPTER 1  //  AWAKENING", 18, Palette.ECHO_BLUE)
+	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	column.add_child(chapter)
+	var title := UIKit.label("REWIND", 104, Palette.WHITE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.add_theme_constant_override("outline_size", 10)
+	title.add_theme_color_override("font_outline_color", Color(Palette.CYAN, 0.35))
+	column.add_child(title)
+	var bar := ColorRect.new()
+	bar.color = Palette.CYAN
+	bar.custom_minimum_size = Vector2(120, 4)
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	column.add_child(bar)
+	var tagline := UIKit.label("You can't change the past.\nYou can only play with it.", 22, Color(Palette.WHITE, 0.75))
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	column.add_child(tagline)
+	column.add_child(_gap(18))
 	var next := Progress.first_unfinished(Awakening.count())
 	var any_cleared := Progress.is_cleared(0)
 	column.add_child(UIKit.button("Continue" if any_cleared else "Start", func() -> void: game.start_room(next)))
@@ -16,7 +55,11 @@ static func main_menu(game: Game) -> Control:
 	column.add_child(UIKit.button("Settings", func() -> void: game.show_settings()))
 	if OS.has_feature("pc"):
 		column.add_child(UIKit.button("Quit", func() -> void: game.get_tree().quit()))
-	return parts[0]
+	for b in column.get_children():
+		if b is Button:
+			(b as Button).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			(b as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return root
 
 
 static func rooms(game: Game) -> Control:

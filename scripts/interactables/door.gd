@@ -20,14 +20,27 @@ var _body: AnimatableBody3D
 var _lights: Array[StandardMaterial3D] = []
 var _powered := false
 var _material: StandardMaterial3D
+var _seam: StandardMaterial3D
 
 
 func _ready() -> void:
 	_body = AnimatableBody3D.new()
 	add_child(_body)
 	# A glowing door (a bridge) gets its own material so it can stay dim until it is up.
-	_material = Palette.unique(color, glow) if glow > 0.0 else Palette.mat(color)
+	if glow > 0.0:
+		_material = Palette.unique(color, glow)
+	else:
+		_material = Palette.mat(color)
+		_material.metallic = 0.7
+		_material.roughness = 0.28
 	_body.add_child(Palette.box_mesh(size, _material, Vector3(0, size.y / 2, 0)))
+	if glow == 0.0:
+		# Glowing seam down the middle and along the top: lights up when the door is powered.
+		_seam = Palette.unique(Palette.DIM)
+		for z in [size.z / 2 + 0.01, -size.z / 2 - 0.01]:
+			_body.add_child(Palette.box_mesh(Vector3(0.05, size.y - 0.2, 0.02), _seam, Vector3(0, size.y / 2, z)))
+			_body.add_child(Palette.box_mesh(Vector3(size.x - 0.2, 0.05, 0.02), _seam, Vector3(0, size.y - 0.12, z)))
+		Palette.set_lit(_seam, false)
 	_body.add_child(Palette.box_shape(size, Vector3(0, size.y / 2, 0)))
 	if show_lights:
 		for i in sources.size():
@@ -45,6 +58,8 @@ func tick_priority() -> int:
 func reset_state() -> void:
 	open_amount = 0.0
 	_powered = false
+	if _seam:
+		Palette.set_lit(_seam, false)
 	for light in _lights:
 		Palette.set_lit(light, false)
 	if _body:
@@ -65,6 +80,8 @@ func temporal_tick(world: TemporalWorld, _tick: int) -> void:
 	if powered != _powered:
 		_powered = powered
 		Sfx.play(&"door", 1.0 if powered else 0.8)
+		if _seam:
+			Palette.set_lit(_seam, powered)
 	var step := 1.0 / (move_seconds * TemporalWorld.TICKS_PER_SECOND)
 	open_amount = move_toward(open_amount, 1.0 if powered else 0.0, step)
 	_apply()
@@ -76,7 +93,7 @@ func is_active() -> bool:
 
 func _apply() -> void:
 	if _body:
-		_body.position = open_offset * open_amount
+		_body.position = open_offset * smoothstep(0.0, 1.0, open_amount)  # ease in and out
 	if glow > 0.0 and _material:
 		_material.emission_energy_multiplier = glow * (0.1 + 0.9 * open_amount)
 		_material.albedo_color = color.darkened(0.7 * (1.0 - open_amount))

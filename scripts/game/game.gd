@@ -13,6 +13,9 @@ var _environment: Environment
 var _sun: DirectionalLight3D
 var _menu_layer: CanvasLayer
 var _menu: Control
+## Decorative room behind the main menu, with echoes walking loops.
+var _backdrop: TemporalWorld
+const BACKDROP_LOOP_TICKS := 1200
 ## What the back button / Esc does on the current screen.
 var _back_stack: Array[Callable] = []
 
@@ -67,6 +70,7 @@ func _notification(what: int) -> void:
 
 func show_main_menu() -> void:
 	_unload_room()
+	_show_backdrop()
 	_back_stack.clear()
 	_show(Menus.main_menu(self), func() -> void:
 		if OS.get_name() == "Android":
@@ -148,6 +152,9 @@ func start_room(index: int) -> void:
 	_back_stack.clear()
 	get_tree().paused = false
 	_unload_room()
+	_hide_backdrop()
+	camera.fixed_pitch_degrees = -60.0
+	camera.mode = Settings.get_camera_mode()
 	room_index = index
 	world = Awakening.build_room(index)
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -191,11 +198,57 @@ func _on_room_completed(echoes_used: int, shard: bool) -> void:
 		_show(Menus.complete(self, room_index, echoes_used, shard), show_rooms)
 
 
+# --- main menu backdrop ---
+
+func _show_backdrop() -> void:
+	if _backdrop:
+		return
+	_backdrop = Awakening.build_room(0)
+	_backdrop.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_backdrop)
+	_backdrop.player.visible = false
+	_backdrop.player.controls_enabled = false
+	# Three past selves pacing loops of different sizes: a quiet preview of the idea.
+	for i in 3:
+		var data := TimelineData.new()
+		var center := Vector3([-2.0, 1.8, 0.0][i], 0.05, [3.0, 0.5, -2.5][i])
+		var radius: float = [1.4, 1.8, 1.1][i]
+		for t in BACKDROP_LOOP_TICKS:
+			var a := TAU * t / BACKDROP_LOOP_TICKS * (2 + i) * (-1 if i == 1 else 1)
+			data.positions.append(center + Vector3(cos(a), 0, sin(a)) * radius)
+			var heading := Vector3(-sin(a), 0, cos(a)) * (-1 if i == 1 else 1)
+			data.yaws.append(atan2(-heading.x, -heading.z))
+		_backdrop.echo_manager.add(data)
+	var pivot := Node3D.new()
+	pivot.position = Vector3(0, 0, 0.5)
+	_backdrop.add_child(pivot)
+	camera.follow(pivot)
+	camera.mode = GameCamera.Mode.FIXED  # menu shot only; the saved choice returns in start_room
+	camera.fixed_pitch_degrees = -32.0
+	camera.frame_room(pivot.position, 13.0)
+	hud.visible = false
+
+
+func _hide_backdrop() -> void:
+	if _backdrop:
+		remove_child(_backdrop)
+		_backdrop.queue_free()
+		_backdrop = null
+
+
+func _process(delta: float) -> void:
+	if _backdrop and not get_tree().paused:
+		camera.fixed_yaw_degrees += delta * 5.0
+		if _backdrop.tick >= BACKDROP_LOOP_TICKS:
+			_backdrop.reset_world()
+
+
 # --- settings ---
 
 func apply_settings() -> void:
 	var low: bool = Settings.get_value("quality", "high") == "low"
 	_environment.glow_enabled = not low
+	_environment.fog_enabled = not low
 	_sun.shadow_enabled = not low
 	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
 	Engine.max_fps = 30 if low else 60
@@ -216,18 +269,36 @@ func _build_lighting() -> void:
 	_environment.background_mode = Environment.BG_COLOR
 	_environment.background_color = Palette.NAVY_DEEP
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.ambient_light_color = Color(0.4, 0.47, 0.65)
-	_environment.ambient_light_energy = 0.7
+	_environment.ambient_light_color = Color(0.36, 0.44, 0.66)
+	_environment.ambient_light_energy = 0.8
+	# A cool gradient sky that is never seen, only reflected: gives metal something to shine with.
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.03, 0.06, 0.16)
+	sky_material.sky_horizon_color = Color(0.2, 0.42, 0.75)
+	sky_material.ground_horizon_color = Color(0.12, 0.22, 0.42)
+	sky_material.ground_bottom_color = Color(0.01, 0.02, 0.05)
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	_environment.sky = sky
+	_environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	_environment.fog_enabled = true
+	_environment.fog_light_color = Color(0.06, 0.1, 0.22)
+	_environment.fog_density = 0.005
+	_environment.fog_sky_affect = 0.0
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_environment.glow_enabled = true
 	_environment.glow_intensity = 0.9
-	_environment.glow_bloom = 0.05
+	_environment.glow_bloom = 0.04
+	_environment.glow_hdr_threshold = 0.9
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = _environment
 	add_child(world_environment)
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-55, 30, 0)
-	_sun.light_energy = 0.9
+	_sun.light_energy = 0.8
+	_sun.light_color = Color(0.82, 0.88, 1.0)
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 40.0
 	add_child(_sun)

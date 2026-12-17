@@ -61,6 +61,13 @@ Screenshots of every room (needs a window): `godot --path . --script res://tests
 
 Chapter 1 playable end to end on PC. Not yet tested on a real Android phone.
 
+Visual upgrade, first pass (2026-12-17):
+- Character: an exo-suit figure (white armour, cyan visor, glowing time-ring on the back) with a walk cycle; echoes use the same figure as blue holograms, walk the way you did, and carry a soft blue light.
+- Facility look: brushed-metal wall panels with seams and a glowing trim line, metal floor tiles under the grid, a reflection sky so metal catches light, light fog, drifting dust.
+- Feedback: sparks when a plate is pressed, an echo materialises or a memory is taken; doors ease open and light a cyan seam when powered; the exit beam glows and lifts particles; memory shards cast violet light.
+- Main menu: live 3D backdrop with three echoes pacing loops and a slowly turning camera.
+- All procedural (no imported models), CPU particles in small counts. Low quality turns off fog as well as glow and shadows. About 650 FPS uncapped on the dev PC (was about 1,000).
+
 Recent changes (audit pass, 2026-12-17):
 - Touch: on-screen controls and HUD stay inside the phone's safe area (notches, rounded corners); orbit-camera swipes that start on a button no longer turn the camera; swipe sensitivity lowered; CLEAR button enlarged.
 - Hints name the on-screen buttons on phones and the keys on PC.

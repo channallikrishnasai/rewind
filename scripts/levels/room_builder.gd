@@ -5,6 +5,7 @@ extends RefCounted
 ## Coordinates: floor top is y = 0. The start is at +Z (near the camera), the exit towards -Z.
 
 const FLOOR_SHADER := preload("res://assets/shaders/grid.gdshader")
+const WALL_SHADER := preload("res://assets/shaders/facility.gdshader")
 const WALL_HEIGHT := 3.0
 ## Inner walls and doors: too high to jump over (jump peaks at ~1.5 m), low enough not to hide
 ## what is behind them from the fixed camera.
@@ -15,6 +16,7 @@ const INVISIBLE_LAYER := 2
 
 var world := TemporalWorld.new()
 static var _floor_material: ShaderMaterial
+static var _wall_material: ShaderMaterial
 
 
 func _init() -> void:
@@ -26,6 +28,13 @@ func floor_material() -> ShaderMaterial:
 		_floor_material = ShaderMaterial.new()
 		_floor_material.shader = FLOOR_SHADER
 	return _floor_material
+
+
+func wall_material() -> ShaderMaterial:
+	if _wall_material == null:
+		_wall_material = ShaderMaterial.new()
+		_wall_material.shader = WALL_SHADER
+	return _wall_material
 
 
 ## A solid box. Pass material = null for an invisible one.
@@ -57,7 +66,7 @@ func ledge(x0: float, x1: float, z0: float, z1: float, top: float) -> void:
 
 
 func wall(x0: float, x1: float, z0: float, z1: float, height := WALL_HEIGHT) -> void:
-	_rect(x0, x1, z0, z1, 0.0, height, Palette.mat(Palette.WALL))
+	_rect(x0, x1, z0, z1, 0.0, height, wall_material())
 
 
 ## Floor plus side and back walls. The camera side gets an invisible wall and a low curb,
@@ -71,7 +80,11 @@ func shell(half_width: float, z_front: float, z_back: float, with_floor := true)
 	wall(-x - 0.5, -x, z_front + 0.5, z_back - 0.5)
 	wall(x, x + 0.5, z_front + 0.5, z_back - 0.5)
 	wall(-x - 0.5, x + 0.5, z_back, z_back - 0.5)
-	_rect(-x, x, z_front, z_front + 0.5, 0.0, 0.25, Palette.mat(Palette.WALL), false)
+	_rect(-x, x, z_front, z_front + 0.5, 0.0, 0.25, wall_material(), false)
+	# Drifting dust in the air: depth and atmosphere for a few dozen sprites.
+	var dust := Effects.motes(Palette.CYAN.lightened(0.3), 36, Vector3(x, 1.4, (z_front - z_back) / 2), 0.12, 0.04)
+	dust.position = Vector3(0, 1.5, (z_front + z_back) / 2)
+	world.add_child(dust)
 	var invisible := _rect(-x, x, z_front, z_front + 0.5, 0.0, 6.0, null) as StaticBody3D
 	invisible.collision_layer = 1 << (INVISIBLE_LAYER - 1)
 

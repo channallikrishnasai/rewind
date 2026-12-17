@@ -22,6 +22,15 @@ func _ready() -> void:
 	beam.material_override = material
 	add_child(beam)
 	add_child(Palette.box_mesh(Vector3(size.x, 0.03, size.z), Palette.mat(Palette.WHITE, 2.0), Vector3(0, 0.015, 0)))
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.75, 0.88, 1.0)
+	light.light_energy = 2.0
+	light.omni_range = 5.5
+	light.position.y = 1.2
+	add_child(light)
+	var rising := Effects.motes(Palette.WHITE, 24, Vector3(size.x * 0.35, 0.2, size.z * 0.35), 0.9, 0.07)
+	rising.position.y = 0.2
+	add_child(rising)
 
 
 func contains(point: Vector3) -> bool:

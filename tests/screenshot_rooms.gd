@@ -36,6 +36,14 @@ func _initialize() -> void:
 	await _save(out.path_join("04_rewind_fx.png"))
 	await _frames(40)
 	await _save(out.path_join("05_after_rewind.png"))
+	game.camera.set_mode(GameCamera.Mode.ORBIT)
+	game.camera._orbit_pitch = deg_to_rad(-18.0)
+	game.camera.orbit_distance = 3.2
+	game.world.player.global_position = Vector3(-1.5, 0.05, 1.5)
+	await _frames(40)
+	await _save(out.path_join("06_close.png"))
+	game.camera.orbit_distance = 5.0
+	game.camera.set_mode(GameCamera.Mode.FIXED)
 	game._show(Menus.complete(game, 1, 1, true), game.show_rooms)
 	await _frames(5)
 	await _save(out.path_join("03_complete.png"))

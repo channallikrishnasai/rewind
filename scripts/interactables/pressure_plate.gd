@@ -13,7 +13,11 @@ var _material: StandardMaterial3D
 
 
 func _ready() -> void:
-	add_child(Palette.box_mesh(Vector3(size.x + 0.3, 0.04, size.y + 0.3), Palette.mat(Palette.WALL), Vector3(0, 0.02, 0)))
+	var frame := StandardMaterial3D.new()
+	frame.albedo_color = Palette.WALL
+	frame.metallic = 0.8
+	frame.roughness = 0.3
+	add_child(Palette.box_mesh(Vector3(size.x + 0.3, 0.04, size.y + 0.3), frame, Vector3(0, 0.02, 0)))
 	_material = Palette.unique(Palette.DIM)
 	_top = Palette.box_mesh(Vector3(size.x, 0.05, size.y), _material, Vector3(0, 0.05, 0))
 	add_child(_top)
@@ -37,6 +41,8 @@ func temporal_tick(world: TemporalWorld, _tick: int) -> void:
 		pressed = now
 		_show(pressed)
 		Sfx.play(&"plate_on" if pressed else &"plate_off")
+		if pressed:
+			add_child(Effects.burst(Palette.CYAN, 18, 0.6, Vector3(0, 0.1, 0), size.x * 0.4))
 
 
 func is_active() -> bool:
