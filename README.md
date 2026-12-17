@@ -70,9 +70,11 @@ Open the folder in Godot 4.8 and press F5. Running from the editor unlocks every
 godot --headless --path . --script res://tests/run_tests.gd
 ```
 
-40 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
+41 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
 
 Showcase screenshots and every room (needs a window): `godot --path . --script res://tests/screenshot_rooms.gd -- <folder>`
+
+Gameplay video (needs a window): `godot --path . --write-movie out.avi --fixed-fps 60 --resolution 1280x720 --script res://tests/record_video.gd`
 
 ## Building
 
@@ -88,6 +90,8 @@ Gameplay animation pass (2026-12-17):
 - Transitions: walk/run blend by speed, the upper body leans into turns and when speeding up, landing crouch keeps the feet planted, feet shuffle back under the body when you stop.
 - Echo sync: the animation is deterministic and restarts with the timeline, the take records whether you were on the ground each tick, and the lever reach plays on the tick the pull is applied. Echoes now match the original pose tick for tick (tested in every room).
 - Rewind cinematic: the room freezes at the start, letterbox bars and a counting-down time code appear, and every echo visibly runs backwards along its path to the start; then you re-form. Any key or tap skips it; puzzle timing is untouched.
+- Video: [docs/video/gameplay.mp4](docs/video/gameplay.mp4) (62 s, recorded from the real game driven by key presses): walking, running, sharp turns, stopping, a jump, the rewind cinematic, and three echoes holding three doors at once in room 7.
+- Determinism: a test replays room 8 twice (echoes on a plate, a timed lever and a moving lift at once) and checks every object, platform and echo is identical on every tick.
 - Tests: every room's playthrough now checks echo pose sync on every tick and that walking feet stay on the floor without sliding. Measured: echo pose difference at most 0.00004; planted-foot slide 3-6% of distance walked in straight lines and gentle curves (25-50% during sharp on-the-spot pivots, which aren't foot-locked); feet within 2 cm of the floor.
 
 Master visual and animation upgrade (2026-12-17):

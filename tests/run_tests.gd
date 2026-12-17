@@ -777,6 +777,56 @@ func test_playthrough_room7_three_selves() -> String:
 	return await _finish(room, Vector2(0, -13.5), 3)
 
 
+## Echoes on a plate, a timed lever and a moving lift at once (room 8): replaying the same
+## takes twice must give the same world, tick for tick (objects, platforms, echo positions).
+func test_three_objects_replay_identically() -> String:
+	var room: TemporalWorld = await _play_room(7)
+	room.start_recording()
+	await _walk_to(room, Vector2(4.5, 6))
+	await _wait_physics(20)
+	room.rewind()
+	room.start_recording()
+	await _walk_to(room, Vector2(-2, 0))
+	await _wait_until(func() -> bool: return room.player.global_position.y > 2.4)
+	await _walk_to(room, Vector2(-3.9, -1.1))
+	await _wait_until(func() -> bool: return room.tick >= 540)
+	if not room.request_interact():
+		return "lever not in reach"
+	await _wait_physics(10)
+	room.rewind()
+	var first := await _world_states(room, 660)
+	room.rewind()  # not recording: a plain replay of the same two echoes
+	var second := await _world_states(room, 660)
+	var together := 0
+	for t in first:
+		if not second.has(t):
+			return "tick %d missing from the second replay" % t
+		if first[t] != second[t]:
+			return "replays differ at tick %d:\n  %s\n  %s" % [t, first[t], second[t]]
+		if "bridge=1" in first[t] and "gate=1" in first[t]:
+			together += 1
+	if first.size() < 600:
+		return "only %d ticks compared" % first.size()
+	if together == 0:
+		return "the plate and lever echoes were never active at the same time"
+	return ""
+
+
+## Per tick: every object's state and position, and where each echo stands.
+func _world_states(room: TemporalWorld, ticks: int) -> Dictionary:
+	var states := {}
+	for i in ticks:
+		await physics_frame
+		var parts: Array[String] = []
+		for node in room._interactables:
+			var active: bool = node.call("is_active") if node.has_method("is_active") else false
+			parts.append("%s=%d@%s" % [node.temporal_id, int(active), node.global_position.snappedf(0.0001)])
+		for echo in room.echo_manager.echoes():
+			parts.append("echo@%s" % echo.global_position.snappedf(0.0001))
+		states[room.tick] = " ".join(parts)
+	return states
+
+
 func test_progress_saves_best_and_shard() -> String:
 	var real_path := Progress.path
 	Progress.path = "user://test_progress.cfg"

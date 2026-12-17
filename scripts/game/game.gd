@@ -241,6 +241,7 @@ func _play_rewind_cinematic(from_tick: int) -> void:
 	hud.set_timecode(from_tick / 60.0)
 	camera.kick(10.0, seconds + 0.3)
 	var echoes := world.echo_manager.echoes()
+	camera.set_wide(true)
 	camera.track(echoes[echoes.size() - 1])  # the take that just ended
 	for echo in echoes:
 		echo.show_tick(from_tick)
@@ -267,6 +268,7 @@ func _end_rewind_cinematic() -> void:
 		_cinematic = null
 	if world == null:
 		return
+	camera.set_wide(false)
 	for echo in world.echo_manager.echoes():
 		echo.show_tick(0)  # back in step with the timeline at tick 0
 	world.set_physics_process(true)

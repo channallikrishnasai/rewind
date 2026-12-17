@@ -14,6 +14,7 @@ enum Mode { FIXED, ORBIT }
 
 @export_group("Fixed")
 @export var fixed_yaw_degrees := 0.0
+var wide := false
 @export var fixed_pitch_degrees := -60.0
 @export var fixed_distance := 14.0
 ## Fixed mode aims between the room's centre and the player: 0 = room only, 1 = player only.
@@ -107,6 +108,12 @@ func track(new_target: Node3D) -> void:
 	target = new_target
 
 
+## Cinematic shot for the rewind: medium distance from the room's designed (wall-free) angle,
+## whatever the saved camera mode, so an orbit camera never ends up pressed against a wall.
+func set_wide(on: bool) -> void:
+	wide = on
+
+
 ## Fit the fixed view to a room: aim near its centre, back off far enough to see all of it.
 func frame_room(center: Vector3, length: float) -> void:
 	_room_center = center
@@ -123,7 +130,7 @@ func snap() -> void:
 
 func _goal() -> Vector3:
 	var goal := target.global_position
-	if mode == Mode.FIXED and _has_room:
+	if mode == Mode.FIXED and _has_room and not wide:
 		goal = _room_center.lerp(goal, fixed_follow)
 	return goal + Vector3.UP * look_height
 
@@ -181,8 +188,8 @@ func _process(delta: float) -> void:
 
 func _apply_view() -> void:
 	var fixed := mode == Mode.FIXED
-	rotation.y = deg_to_rad(fixed_yaw_degrees) if fixed else _orbit_yaw
-	_arm.rotation.x = deg_to_rad(fixed_pitch_degrees) if fixed else _orbit_pitch
-	_arm.spring_length = fixed_distance if fixed else orbit_distance
+	rotation.y = deg_to_rad(fixed_yaw_degrees) if fixed or wide else _orbit_yaw
+	_arm.rotation.x = deg_to_rad(-38.0 if wide else fixed_pitch_degrees if fixed else rad_to_deg(_orbit_pitch))
+	_arm.spring_length = 8.5 if wide else fixed_distance if fixed else orbit_distance
 	# The fixed view is designed per room, so walls never pull it in; orbit avoids walls (layer 1).
-	_arm.collision_mask = 0 if fixed else 1
+	_arm.collision_mask = 0 if fixed or wide else 1
