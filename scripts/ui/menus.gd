@@ -31,7 +31,7 @@ static func main_menu(game: Game) -> Control:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 14)
 	margin.add_child(column)
-	var chapter := UIKit.label("CHAPTER 1  //  AWAKENING", 18, Palette.ECHO_BLUE)
+	var chapter := UIKit.label("AETERNUM FACILITY  //  2149", 18, Palette.ECHO_BLUE)
 	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	column.add_child(chapter)
 	var title := UIKit.label("REWIND", 104, Palette.WHITE)
@@ -44,7 +44,7 @@ static func main_menu(game: Game) -> Control:
 	bar.custom_minimum_size = Vector2(120, 4)
 	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(bar)
-	var tagline := UIKit.label("You can't change the past.\nYou can only play with it.", 22, Color(Palette.WHITE, 0.75))
+	var tagline := UIKit.label("YOU CAN'T CHANGE THE PAST.\nYOU CAN ONLY PLAY WITH IT.", 20, Color(Palette.WHITE, 0.75))
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	column.add_child(tagline)
 	column.add_child(_gap(18))
@@ -53,6 +53,7 @@ static func main_menu(game: Game) -> Control:
 	column.add_child(UIKit.button("Continue" if any_cleared else "Start", func() -> void: game.start_room(next)))
 	column.add_child(UIKit.button("Rooms", func() -> void: game.show_rooms()))
 	column.add_child(UIKit.button("Settings", func() -> void: game.show_settings()))
+	column.add_child(UIKit.button("Credits", func() -> void: game.show_credits()))
 	if OS.has_feature("pc"):
 		column.add_child(UIKit.button("Quit", func() -> void: game.get_tree().quit()))
 	for b in column.get_children():
@@ -93,20 +94,68 @@ static func settings(game: Game) -> Control:
 	var parts := UIKit.screen(0.85)
 	var column := parts[1]
 	column.add_child(UIKit.label("SETTINGS", 40, Palette.CYAN))
-	column.add_child(_cycle_button("Camera", ["Fixed", "Orbit"], Settings.get_camera_mode(),
-			func(index: int) -> void: game.camera.set_mode(index as GameCamera.Mode)))
-	column.add_child(_cycle_button("Quality", ["High", "Low"], 1 if Settings.get_value("quality", "high") == "low" else 0,
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 10)
+	column.add_child(grid)
+	# Left column: graphics and controls. Right column: audio and feel.
+	grid.add_child(_cycle_button("Graphics", ["High", "Low"], 1 if Settings.get_value("quality", "high") == "low" else 0,
 			func(index: int) -> void:
 				Settings.set_value("quality", "low" if index == 1 else "high")
 				game.apply_settings()))
+	grid.add_child(_slider("Effects volume", "effects_volume", 0.8, func(_v: float) -> void: Sfx.apply_volumes()))
+	grid.add_child(_cycle_button("Camera", ["Fixed", "Orbit"], Settings.get_camera_mode(),
+			func(index: int) -> void: game.camera.set_mode(index as GameCamera.Mode)))
+	grid.add_child(_slider("Ambience volume", "ambience_volume", 0.8, func(_v: float) -> void: Sfx.apply_volumes()))
 	var touch_modes := ["auto", "on", "off"]
-	column.add_child(_cycle_button("Touch controls", ["Auto", "On", "Off"], touch_modes.find(Settings.get_value("touch", "auto")),
+	grid.add_child(_cycle_button("Touch controls", ["Auto", "On", "Off"], touch_modes.find(Settings.get_value("touch", "auto")),
 			func(index: int) -> void:
 				Settings.set_value("touch", touch_modes[index])
 				game.apply_settings()))
-	column.add_child(_cycle_button("Vibration", ["On", "Off"], 1 if Settings.get_value("vibration", "on") == "off" else 0,
+	grid.add_child(_slider("Camera sensitivity", "sensitivity", 1.0, func(_v: float) -> void: game.camera.apply_sensitivity(), 0.4, 2.0))
+	grid.add_child(_cycle_button("Vibration", ["On", "Off"], 1 if Settings.get_value("vibration", "on") == "off" else 0,
 			func(index: int) -> void: Settings.set_value("vibration", "off" if index == 1 else "on")))
-	column.add_child(UIKit.label("Quality Low = no glow or shadows, lower resolution, 30 FPS cap.", 16, Palette.DIM))
+	grid.add_child(_cycle_button("Screen shake", ["On", "Off"], 1 if Settings.get_value("shake", "on") == "off" else 0,
+			func(index: int) -> void: Settings.set_value("shake", "off" if index == 1 else "on")))
+	column.add_child(UIKit.label("Graphics Low = no glow, shadows or fog, lower resolution, 30 FPS cap.", 16, Palette.DIM))
+	column.add_child(UIKit.button("Back", func() -> void: game.go_back()))
+	return parts[0]
+
+
+## Labelled slider stored in Settings under `key`.
+static func _slider(title: String, key: String, default: float, on_change: Callable, low := 0.0, high := 1.0) -> Control:
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(420, 60)
+	box.add_theme_constant_override("separation", 2)
+	var label := UIKit.label(title, 18, Color(Palette.WHITE, 0.85))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = low
+	slider.max_value = high
+	slider.step = 0.05
+	slider.value = float(Settings.get_value(key, default))
+	slider.custom_minimum_size = Vector2(400, 32)
+	slider.value_changed.connect(func(v: float) -> void:
+		Settings.set_value(key, v)
+		on_change.call(v))
+	box.add_child(slider)
+	return box
+
+
+static func credits(game: Game) -> Control:
+	var parts := UIKit.screen(0.85)
+	var column := parts[1]
+	column.add_child(UIKit.label("CREDITS", 40, Palette.CYAN))
+	for line: String in [
+		"REWIND  //  Chapter 1: Awakening",
+		"Design and development: channallikrishnasai",
+		"Built with Godot Engine 4.8 (godotengine.org, MIT licence)",
+		"All models, effects and sounds are generated in code for this game",
+	]:
+		column.add_child(UIKit.label(line, 20, Color(Palette.WHITE, 0.85)))
+	column.add_child(_gap(12))
 	column.add_child(UIKit.button("Back", func() -> void: game.go_back()))
 	return parts[0]
 
@@ -132,21 +181,44 @@ static func complete(game: Game, room: int, echoes_used: int, shard: bool) -> Co
 	var parts := UIKit.screen(0.8)
 	var column := parts[1]
 	column.add_child(UIKit.label("CHAPTER COMPLETE" if last else "ROOM CLEAR", 44, Palette.CYAN))
-	column.add_child(UIKit.label("%d. %s" % [room + 1, info.title], 26))
-	var result := "Echoes used: %d   (par %d)" % [echoes_used, par]
-	if echoes_used <= par:
-		result += "   PERFECT"
-	column.add_child(UIKit.label(result, 22, Palette.ECHO_BLUE))
-	var log_text := UIKit.label(info.log if shard else "A memory fragment is still hidden in this room.", 20,
-			Palette.VIOLET if shard else Palette.DIM)
+	column.add_child(UIKit.label("%d. %s" % [room + 1, String(info.title).to_upper()], 24))
+	var stats := HBoxContainer.new()
+	stats.alignment = BoxContainer.ALIGNMENT_CENTER
+	stats.add_theme_constant_override("separation", 36)
+	for pair: Array in [["ECHOES USED", str(echoes_used)], ["PAR", str(par)],
+			["RATING", "PERFECT" if echoes_used <= par else "CLEARED"], ["MEMORY", "FOUND" if shard else "MISSING"]]:
+		var cell := VBoxContainer.new()
+		cell.add_child(UIKit.label(pair[0], 14, Palette.DIM))
+		var value_color := Palette.ECHO_BLUE
+		if pair[0] == "MEMORY":
+			value_color = Palette.VIOLET if shard else Palette.DIM
+		cell.add_child(UIKit.label(pair[1], 26, value_color))
+		stats.add_child(cell)
+	column.add_child(stats)
+	# Memory fragment panel.
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.1, 0.05, 0.2, 0.85) if shard else Color(0.04, 0.05, 0.1, 0.7)
+	style.border_color = Palette.VIOLET if shard else Palette.DIM.darkened(0.3)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(16)
+	panel.add_theme_stylebox_override("panel", style)
+	var memory := VBoxContainer.new()
+	panel.add_child(memory)
+	memory.add_child(UIKit.label("MEMORY FRAGMENT RECOVERED" if shard else "MEMORY FRAGMENT NOT FOUND", 18,
+			Palette.VIOLET if shard else Palette.DIM))
+	var log_text := UIKit.label(info.log if shard else "A violet fragment is still hidden somewhere in this room.", 20,
+			Palette.WHITE if shard else Palette.DIM)
 	log_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	log_text.custom_minimum_size = Vector2(620, 0)
-	column.add_child(log_text)
+	memory.add_child(log_text)
+	column.add_child(panel)
 	if last:
 		column.add_child(UIKit.label("Thanks for playing Chapter 1.", 20))
 	column.add_child(_gap(10))
 	if not last:
-		column.add_child(UIKit.button("Next room", func() -> void: game.start_room(room + 1)))
+		column.add_child(UIKit.button("Continue", func() -> void: game.start_room(room + 1)))
 	column.add_child(UIKit.button("Retry", func() -> void: game.start_room(room)))
 	column.add_child(UIKit.button("Rooms", func() -> void: game.show_rooms()))
 	return parts[0]

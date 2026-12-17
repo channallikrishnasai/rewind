@@ -68,6 +68,32 @@ static func burst(color: Color, amount: int, lifetime: float, offset := Vector3.
 	return p
 
 
+## A flat ring on the ground that expands and fades (energy pulse). Frees itself.
+static func ring(color: Color, end_scale: float, seconds: float, offset := Vector3.ZERO) -> MeshInstance3D:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.42
+	mesh.outer_radius = 0.5
+	mesh.rings = 32
+	mesh.ring_segments = 4
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = color
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = material
+	node.position = offset
+	node.scale = Vector3(0.3, 0.15, 0.3)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.tree_entered.connect(func() -> void:
+		var tween := node.create_tween().set_parallel()
+		tween.tween_property(node, "scale", Vector3(end_scale, 0.15, end_scale), seconds).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tween.tween_property(material, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+		tween.chain().tween_callback(node.queue_free), CONNECT_ONE_SHOT)
+	return node
+
+
 ## Slow floating motes filling a box (room atmosphere, exit beam).
 static func motes(color: Color, amount: int, extents: Vector3, rise := 0.15, dot_size := 0.05) -> CPUParticles3D:
 	var p := _base(color, amount, 7.0, dot_size)

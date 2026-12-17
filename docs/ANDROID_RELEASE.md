@@ -56,10 +56,15 @@ Test on at least: one low-end phone (2-3 GB RAM, Mali/Adreno 5xx class), one rec
 - [ ] Vibration on record, rewind and room clear; Settings > Vibration Off stops it.
 - [ ] Progress survives closing and reopening the app (Rooms screen shows cleared rooms).
 - [ ] Leaving the app (home button) and coming back resumes without a crash.
+- [ ] Settings sliders (Effects, Ambience, Camera sensitivity) drag easily with a thumb and keep their values after a restart.
+- [ ] Ambience hum loops without a click; Effects/Ambience at 0 silence them.
+- [ ] Screen shake Off stops the landing and rewind shake.
+- [ ] Footsteps are not too loud or too frequent on the phone speaker.
 
 **Performance** (turn on Settings > Quality to compare)
 - [ ] High: steady 60 FPS on a recent phone.
 - [ ] Low: steady 30 FPS on the low-end phone; phone doesn't get hot after 15 minutes.
+- [ ] Rooms with three echoes plus the new facility detail (room 7, room 8) hold the target FPS on both settings.
 - [ ] Debug builds show an FPS counter top right.
 
 ## 5. Release steps

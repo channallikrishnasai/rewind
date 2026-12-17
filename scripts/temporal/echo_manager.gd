@@ -36,8 +36,7 @@ func add(data: TimelineData) -> EchoController:
 
 func clear() -> void:
 	for echo in _echoes:
-		remove_child(echo)
-		echo.queue_free()
+		echo.vanish()  # leaves this manager at once; fades out in the room, then frees itself
 	_echoes.clear()
 	echoes_changed.emit(0)
 
@@ -48,7 +47,10 @@ func show_tick(tick: int) -> Array[TimelineEvent]:
 	var events: Array[TimelineEvent] = []
 	for echo in _echoes:
 		echo.show_tick(tick)
-		events.append_array(echo.data.events_at(tick))
+		var echo_events := echo.data.events_at(tick)
+		if not echo_events.is_empty():
+			echo.play_interact()  # the body animates the pull it recorded, on the same tick
+		events.append_array(echo_events)
 	return events
 
 

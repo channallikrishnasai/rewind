@@ -725,3 +725,57 @@ func test_orbit_swipe_ignores_fingers_on_buttons() -> String:
 	if results[0] > 0.0:
 		return "a drag starting on JUMP turned the camera"
 	return "" if results[1] > 0.1 else "a swipe on free screen did not turn the camera"
+
+
+func test_echo_animates_recorded_lever_pull() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.lever(&"lever", 0, -1))
+	world.start_recording()
+	await _wait_physics(20)
+	world.request_interact()
+	await _wait_physics(30)
+	world.rewind()
+	var echo: EchoController = world.echo_manager.echoes()[0]
+	var pulled_at: int = echo.data.events[0].tick
+	await _wait_until(func() -> bool: return world.tick >= pulled_at)
+	if echo._model._interact <= 0.0:
+		return "echo did not play its interact motion when replaying the pull"
+	return ""
+
+
+func test_player_landing_is_detected() -> String:
+	var world: TemporalWorld = await _make_room(func(_b: RoomBuilder) -> void: pass)
+	var hits: Array[float] = []
+	world.player.landed.connect(func(s: float) -> void: hits.append(s))
+	world.player.global_position = Vector3(0, 3.0, 0)
+	await _wait_physics(90)
+	if hits.is_empty():
+		return "no landing after a 3 m fall"
+	return "" if hits[0] > 0.3 else "landing strength too small: %.2f" % hits[0]
+
+
+func test_plate_shows_echo_vs_player() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.plate(&"plate", 0, -3))
+	var plate := world.get_interactable(&"plate") as PressurePlate
+	world.start_recording()
+	await _walk_to(world, Vector2(0, -3))
+	await _wait_physics(10)
+	world.rewind()
+	await _wait_until(func() -> bool: return plate.pressed)
+	if plate._color != Palette.ECHO_BLUE:
+		return "plate held by an echo should glow echo blue"
+	await _walk_to(world, Vector2(0, -3))
+	await _wait_physics(3)
+	return "" if plate._color == Palette.CYAN else "plate held by the player should glow cyan"
+
+
+func test_camera_sits_at_arm_length() -> String:
+	var rig := GameCamera.create()
+	_world.add_child(rig)
+	await process_frame
+	await process_frame
+	var camera := rig.get_node("SpringArm3D").get_child(0) as Camera3D
+	var distance := camera.global_position.distance_to(rig.global_position)
+	rig.queue_free()
+	return "" if distance > 5.0 else "camera is %.2f m from the rig; the arm should hold it at its length" % distance

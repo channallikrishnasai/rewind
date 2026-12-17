@@ -8,6 +8,7 @@ extends TemporalInteractable
 @export var size := Vector2(1.6, 1.6)
 
 var pressed := false
+var _color := Palette.CYAN  ## cyan = held by you, echo blue = held by an echo
 var _top: MeshInstance3D
 var _material: StandardMaterial3D
 
@@ -31,18 +32,25 @@ func reset_state() -> void:
 
 func temporal_tick(world: TemporalWorld, _tick: int) -> void:
 	var now := false
-	for feet in world.actor_positions():
-		var local := feet - global_position
+	var by_player := false
+	var positions := world.actor_positions()  # echoes first, the live player last
+	for i in positions.size():
+		var local := positions[i] - global_position
 		if absf(local.x) <= size.x * 0.5 + 0.2 and absf(local.z) <= size.y * 0.5 + 0.2 \
 				and local.y > -0.3 and local.y < 0.6:
 			now = true
-			break
-	if now != pressed:
+			by_player = by_player or i == positions.size() - 1
+	var color := Palette.CYAN if by_player else Palette.ECHO_BLUE
+	if now != pressed or (now and color != _color):
+		var was := pressed
 		pressed = now
+		_color = color
 		_show(pressed)
-		Sfx.play(&"plate_on" if pressed else &"plate_off")
-		if pressed:
-			add_child(Effects.burst(Palette.CYAN, 18, 0.6, Vector3(0, 0.1, 0), size.x * 0.4))
+		if pressed != was:
+			Sfx.play(&"plate_on" if pressed else &"plate_off")
+		if pressed and not was:
+			add_child(Effects.burst(color, 18, 0.6, Vector3(0, 0.1, 0), size.x * 0.4))
+			add_child(Effects.ring(color, size.x * 1.6, 0.5, Vector3(0, 0.08, 0)))
 
 
 func is_active() -> bool:
@@ -50,5 +58,5 @@ func is_active() -> bool:
 
 
 func _show(on: bool) -> void:
-	Palette.set_lit(_material, on)
+	Palette.set_lit(_material, on, _color if on else Palette.CYAN)
 	_top.position.y = 0.03 if on else 0.05

@@ -74,6 +74,34 @@ def main():
     save("complete", seq(*(tone(f, f, 0.13, "triangle", vol=0.4, decay=7) for f in (523, 659, 784)), tone(1047, 1047, 0.6, "triangle", vol=0.4, decay=4)))
     save("error", seq(tone(220, 200, 0.12, "square", vol=0.25), silence(0.04), tone(180, 160, 0.16, "square", vol=0.25)))
     save("click", tone(1200, 900, 0.03, vol=0.3, decay=60))
+    # Soft metal-floor footstep and a heavier landing.
+    save("step", mix(tone(140, 90, 0.07, vol=0.25, noise=0.7, decay=55), tone(1900, 1500, 0.03, vol=0.04, decay=90)))
+    save("land", mix(tone(110, 60, 0.16, vol=0.45, noise=0.6, decay=22), tone(2200, 1400, 0.05, vol=0.06, noise=0.3, decay=60)))
+    # Echo forms: rising shimmer; echo dissolves: falling, breaking shimmer.
+    save("echo_spawn", mix(tone(300, 1500, 0.45, "triangle", vol=0.25, tremolo=30, attack=0.05),
+                           tone(600, 3000, 0.45, vol=0.08, noise=0.3, attack=0.1)))
+    save("echo_vanish", mix(tone(1600, 250, 0.4, "triangle", vol=0.22, tremolo=40), tone(3000, 500, 0.4, vol=0.06, noise=0.5)))
+    save("ambience", ambience(8.0))
+
+
+def ambience(dur):
+    """Seamless facility hum: low drones on whole-cycle frequencies plus faint air, loops cleanly."""
+    n = int(RATE * dur)
+    rng = random.Random(7)
+    out = []
+    lp = 0.0
+    for i in range(n):
+        t = i / RATE
+        drone = (0.5 * math.sin(2 * math.pi * 55 * t) + 0.3 * math.sin(2 * math.pi * 82.5 * t)
+                 + 0.12 * math.sin(2 * math.pi * 110.125 * t))
+        swell = 0.75 + 0.25 * math.sin(2 * math.pi * t / dur)  # one slow swell per loop
+        lp += 0.02 * ((rng.random() * 2 - 1) - lp)  # filtered noise = air in vents
+        out.append((drone * 0.16 * swell) + lp * 0.5)
+    fade = int(RATE * 0.05)  # tiny crossfade-free edges: noise starts and ends near zero
+    for i in range(fade):
+        out[i] *= i / fade
+        out[-1 - i] *= i / fade
+    return out
 
 
 if __name__ == "__main__":

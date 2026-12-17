@@ -30,6 +30,13 @@ static func theme() -> Theme:
 	bar_fill.set_content_margin_all(0)
 	_theme.set_stylebox("background", "ProgressBar", bar_bg)
 	_theme.set_stylebox("fill", "ProgressBar", bar_fill)
+	var track := _box(Color(0.05, 0.08, 0.18, 0.9), Palette.CYAN.darkened(0.5))
+	track.set_content_margin_all(4)
+	_theme.set_stylebox("slider", "HSlider", track)
+	var filled := _box(Palette.CYAN.darkened(0.3), Palette.CYAN)
+	filled.set_content_margin_all(4)
+	_theme.set_stylebox("grabber_area", "HSlider", filled)
+	_theme.set_stylebox("grabber_area_highlight", "HSlider", filled)
 	return _theme
 
 

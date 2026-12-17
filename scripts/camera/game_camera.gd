@@ -31,6 +31,11 @@ var mode: Mode = Mode.FIXED
 ## Set by Game so swipes that start on an action button don't turn the camera.
 var touch_controls: TouchControls
 var _drag_finger := -1
+var _camera: Camera3D
+var _shake := 0.0  ## current shake amplitude in metres, decays
+var _shake_time := 0.0
+var _base_fov := 50.0
+var _fov_tween: Tween
 var _room_center := Vector3.ZERO
 var _has_room := false
 var _orbit_yaw := 0.0
@@ -55,10 +60,35 @@ static func create() -> GameCamera:
 
 func _ready() -> void:
 	top_level = true  # don't inherit the target's rotation
+	_camera = _arm.get_child(0) as Camera3D
+	_base_fov = _camera.fov
+	apply_sensitivity()
 	mode = Settings.get_camera_mode()
 	if target:
 		follow(target)
 	_apply_view()
+
+
+## Small, short camera shake (landing, rewind). Off when Settings > Screen shake is off.
+func shake(amount: float) -> void:
+	if Settings.get_value("shake", "on") == "on":
+		_shake = maxf(_shake, amount)
+
+
+## Brief lens punch: the field of view widens by `degrees` and settles back.
+func kick(degrees: float, seconds := 0.5) -> void:
+	if _fov_tween:
+		_fov_tween.kill()
+	_camera.fov = _base_fov + degrees
+	_fov_tween = create_tween()
+	_fov_tween.tween_property(_camera, "fov", _base_fov, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Orbit drag speed from Settings (0.5 .. 2.0 x the default).
+func apply_sensitivity() -> void:
+	var factor := float(Settings.get_value("sensitivity", 1.0))
+	orbit_sensitivity = 0.005 * factor
+	touch_sensitivity = 0.005 * factor
 
 
 ## Start following a new target (e.g. the player of a newly loaded room).
@@ -133,6 +163,15 @@ func _process(delta: float) -> void:
 	if is_instance_valid(target):
 		global_position = global_position.lerp(_goal(), 1.0 - exp(-follow_speed * delta))
 	_apply_view()
+	# Shake uses the lens offsets: the SpringArm owns the camera's position.
+	if _shake > 0.0:
+		_shake_time += delta
+		_shake = move_toward(_shake, 0.0, delta * 0.5)
+		_camera.h_offset = sin(_shake_time * 53.0) * _shake
+		_camera.v_offset = cos(_shake_time * 41.0) * _shake
+	elif _camera.h_offset != 0.0 or _camera.v_offset != 0.0:
+		_camera.h_offset = 0.0
+		_camera.v_offset = 0.0
 
 
 func _apply_view() -> void:

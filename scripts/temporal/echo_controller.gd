@@ -3,14 +3,18 @@ extends Node3D
 ## A holographic past self. Plays back one TimelineData: its position each tick comes from
 ## the recording (not from physics), so it can never drift. It has no collision: it can't
 ## block the player, but pressure plates still count it as standing on them.
+## Its body animation is derived from the same recording (movement + recorded events), so it
+## only ever shows what was really recorded.
 
 const SHADER := preload("res://assets/shaders/hologram.gdshader")
 const TICK := 1.0 / 60.0
+const BUILDUP_SECONDS := 0.22
 
 var data: TimelineData
 ## Body and bright parts (visor, ring) share the effect settings; kept in step together.
 var _materials: Array[ShaderMaterial] = []
 var _model: CharacterModel
+var _light: OmniLight3D
 var _reveal := 1.0
 var _last_position := Vector3.ZERO
 
@@ -21,13 +25,75 @@ func _ready() -> void:
 	_model = CharacterModel.build(body, body, bright)
 	_model.scale = Vector3.ONE * 1.1
 	add_child(_model)
-	var light := OmniLight3D.new()
-	light.light_color = Palette.ECHO_BLUE
-	light.light_energy = 0.7
-	light.omni_range = 2.2
-	light.position.y = 1.1
-	add_child(light)
+	_light = OmniLight3D.new()
+	_light.light_color = Palette.ECHO_BLUE
+	_light.light_energy = 0.7
+	_light.omni_range = 2.2
+	_light.position.y = 1.1
+	add_child(_light)
+	var motes := Effects.motes(Palette.ECHO_BLUE.lightened(0.3), 8, Vector3(0.35, 0.8, 0.35), 0.25, 0.05)
+	motes.position.y = 0.9
+	add_child(motes)
 	_build_trail()
+
+
+func _hologram(tint: Color, strength: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SHADER
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("strength", strength)
+	m.set_shader_parameter("glitch", 1.0)
+	m.set_meta("strength", strength)
+	_materials.append(m)
+	return m
+
+
+func _set_all(parameter: StringName, value: Variant) -> void:
+	for m in _materials:
+		m.set_shader_parameter(parameter, value)
+
+
+func play_interact() -> void:
+	if _model:
+		_model.interact()
+
+
+## Appear: energy gathers at the feet (ring + sparks), then the body builds up from the floor
+## with a bright scan line. Played when a take becomes an echo; purely visual, the echo is
+## already following its timeline underneath.
+func materialize(seconds := 0.6) -> void:
+	_reveal = 0.0
+	_set_all(&"reveal", 0.0)
+	add_child(Effects.ring(Palette.ECHO_BLUE.lightened(0.3), 3.0, BUILDUP_SECONDS + 0.2, Vector3(0, 0.05, 0)))
+	add_child(Effects.burst(Palette.ECHO_BLUE, 30, 0.9, Vector3(0, 0.3, 0), 0.6))
+	Sfx.play(&"echo_spawn")
+	var tween := create_tween()
+	tween.tween_interval(BUILDUP_SECONDS)
+	tween.tween_method(func(v: float) -> void:
+		_reveal = v
+		_set_all(&"reveal", v), 0.0, 1.0, seconds).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+## Disappear (echoes cleared): leave the manager immediately, then dissolve top-down into
+## violet-blue particles where it stood and free itself.
+func vanish() -> void:
+	var room := get_parent().get_parent() as Node3D
+	var where := global_transform
+	get_parent().remove_child(self)
+	if room == null:
+		queue_free()
+		return
+	room.add_child(self)
+	global_transform = where
+	Sfx.play(&"echo_vanish")
+	room.add_child(Effects.burst(Palette.VIOLET, 24, 0.8, where.origin + Vector3.UP * 0.9, 0.5))
+	room.add_child(Effects.burst(Palette.ECHO_BLUE, 24, 0.8, where.origin + Vector3.UP * 0.9, 0.5))
+	_reveal = 0.999
+	_set_all(&"base_y", where.origin.y)
+	var tween := create_tween().set_parallel()
+	tween.tween_method(func(v: float) -> void: _set_all(&"reveal", v), 1.0, 0.0, 0.4).set_ease(Tween.EASE_IN)
+	tween.tween_property(_light, "light_energy", 0.0, 0.4)
+	tween.chain().tween_callback(queue_free)
 
 
 ## Faint dots on the floor along the echo's whole path, brighter where it pulls a lever,
@@ -70,33 +136,6 @@ func _build_trail() -> void:
 	trail.global_transform = Transform3D.IDENTITY
 
 
-func _hologram(tint: Color, strength: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = SHADER
-	m.set_shader_parameter("tint", tint)
-	m.set_shader_parameter("strength", strength)
-	m.set_meta("strength", strength)
-	_materials.append(m)
-	return m
-
-
-func _set_all(parameter: StringName, value: Variant) -> void:
-	for m in _materials:
-		m.set_shader_parameter(parameter, value)
-
-
-## Build the echo up from its feet with a bright scan line and a burst of sparks
-## (played when a take becomes an echo).
-func materialize(seconds := 0.7) -> void:
-	_reveal = 0.0
-	_set_all(&"reveal", 0.0)
-	add_child(Effects.burst(Palette.ECHO_BLUE, 36, 1.0, Vector3(0, 0.9, 0)))
-	var tween := create_tween()
-	tween.tween_method(func(v: float) -> void:
-		_reveal = v
-		_set_all(&"reveal", v), 0.0, 1.0, seconds).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-
-
 ## Echoes live under the room root, which sits at the world origin, so local = world position.
 func show_tick(tick: int) -> void:
 	position = data.position_at(tick)
@@ -106,7 +145,7 @@ func show_tick(tick: int) -> void:
 	if _model:
 		# A jump of more than a step means a rewind, not walking.
 		var velocity := step / TICK if step.length() < 0.5 else Vector3.ZERO
-		_model.animate(velocity, absf(velocity.y) < 0.5, TICK)
+		_model.animate(velocity, absf(velocity.y) < 1.5, TICK)
 	if _materials.is_empty():
 		return
 	# Dim slightly once the recording has ended and the echo is just holding its pose.

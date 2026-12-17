@@ -53,7 +53,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("rewind"):
 		world.rewind()
 	elif event.is_action_pressed("interact"):
-		world.request_interact()
+		if world.request_interact():
+			world.player.model.interact()
 	elif event.is_action_pressed("reset_room"):
 		world.reset_room()
 	else:
@@ -83,6 +84,10 @@ func show_rooms() -> void:
 
 func show_settings() -> void:
 	_push(Menus.settings(self))
+
+
+func show_credits() -> void:
+	_push(Menus.credits(self))
 
 
 func show_pause() -> void:
@@ -126,6 +131,12 @@ func _show(menu: Control, on_back: Callable, clear := true) -> void:
 	_back_stack.append(on_back)
 	_menu = menu
 	_menu_layer.add_child(menu)
+	# Fade and drift in (usable at once: the animation adds no input delay).
+	menu.modulate.a = 0.0
+	menu.position.y = 14.0
+	var tween := create_tween().set_parallel()
+	tween.tween_property(menu, "modulate:a", 1.0, 0.22)
+	tween.tween_property(menu, "position:y", 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_focus_first_button.call_deferred(menu)
 
 
@@ -168,6 +179,7 @@ func start_room(index: int) -> void:
 	camera.follow(world.player)
 	camera.frame_room(world.view_center, world.view_length)
 	world.player.camera_rig = camera
+	world.player.landed.connect(func(strength: float) -> void: camera.shake(0.03 + 0.05 * strength))
 	var touch_on := _touch_enabled()
 	hud.show_room(world, Awakening.ROOMS[index], touch_on)
 	hud.intro(index + 1, Awakening.ROOMS[index].title)
@@ -186,14 +198,36 @@ func _unload_room() -> void:
 
 func _on_recording_changed(recording: bool) -> void:
 	hud.set_recording(recording)
+	world.player.model.set_recording(recording)
 	if recording:
 		hud.record_start()
 		Haptics.buzz(40)
+		# Energy pulse from the player, and the floor grid answers.
+		world.player.model.pulse(Palette.ECHO_BLUE)
+		world.add_child(Effects.ring(Palette.ECHO_BLUE, 7.0, 0.7, world.player.position + Vector3.UP * 0.05))
+		world.add_child(Effects.burst(Palette.ECHO_BLUE, 20, 0.7, world.player.position + Vector3.UP * 0.6, 0.4))
+		_pulse_floor(Palette.ECHO_BLUE, 1.6)
 
 
 func _on_rewound() -> void:
 	hud.rewind_effect()
 	Haptics.buzz(70)
+	camera.kick(8.0, 0.6)
+	camera.shake(0.05)
+	# The player re-forms at the start in violet; the floor flushes violet and settles.
+	world.player.model.pulse(Palette.VIOLET)
+	world.add_child(Effects.ring(Palette.VIOLET, 4.0, 0.6, world.player.position + Vector3.UP * 0.05))
+	world.add_child(Effects.burst(Palette.VIOLET, 24, 0.8, world.player.position + Vector3.UP * 0.9, 0.5))
+	_pulse_floor(Palette.VIOLET, 1.4)
+
+
+## The floor grid flares in a colour and fades back to its normal cyan.
+func _pulse_floor(color: Color, strength: float) -> void:
+	var floor_material := RoomBuilder.shared_floor_material()
+	var tween := create_tween().set_parallel()
+	tween.tween_method(func(c: Color) -> void: floor_material.set_shader_parameter("line_color", c), color, Palette.CYAN, 0.8)
+	tween.tween_method(func(v: float) -> void: floor_material.set_shader_parameter("line_strength", v), strength, 0.35, 0.8) \
+			.set_ease(Tween.EASE_OUT)
 
 
 func _on_room_completed(echoes_used: int, shard: bool) -> void:
@@ -221,8 +255,9 @@ func _show_backdrop() -> void:
 	_backdrop = Awakening.build_room(0)
 	_backdrop.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_backdrop)
-	_backdrop.player.visible = false
 	_backdrop.player.controls_enabled = false
+	_backdrop.player.position = Vector3(-0.6, 0.05, 1.6)
+	_backdrop.player.rotation.y = 0.5  # stands idle, watching its echoes
 	# Three past selves pacing loops of different sizes: a quiet preview of the idea.
 	for i in 3:
 		var data := TimelineData.new()

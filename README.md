@@ -11,14 +11,18 @@ Android build, release blockers and device test checklist: [docs/ANDROID_RELEASE
 
 | | |
 |---|---|
-| ![Main menu](docs/screenshots/main-menu.jpg) | ![Character](docs/screenshots/character.jpg) |
-| Main menu over a live room | The player and an echo up close |
-| ![Echo and trail](docs/screenshots/echo-and-trail.jpg) | ![Rewind effect](docs/screenshots/rewind-effect.jpg) |
-| An echo holds the plate; its path is dotted on the floor | The rewind effect |
-| ![Room intro](docs/screenshots/room-intro.jpg) | ![Room 8](docs/screenshots/room-8-awakening.jpg) |
-| Room title card | Room 8: bridge, lift and timed gate |
-| ![Touch controls](docs/screenshots/touch-controls.jpg) | ![Room clear](docs/screenshots/room-clear.jpg) |
-| Phone controls | Room clear |
+| ![Main menu](docs/screenshots/01-main-menu.jpg) | ![Gameplay](docs/screenshots/02-gameplay.jpg) |
+| Main menu: the player idles while its echoes pace their loops | Third-person view in the AETERNUM facility |
+| ![Recording](docs/screenshots/03-recording.jpg) | ![Rewind](docs/screenshots/04-rewind.jpg) |
+| Recording starts: an energy ring at your feet, the floor lights blue | Rewind: violet time-swirl, the echo materialises |
+| ![Three echoes](docs/screenshots/05-three-echoes.jpg) | ![Plate and door](docs/screenshots/06-plate-and-door.jpg) |
+| Three real recorded echoes, each with its path on the floor | An echo holds the plate; door status lights turn cyan |
+| ![Moving platform](docs/screenshots/07-moving-platform.jpg) | ![Room clear](docs/screenshots/08-room-clear.jpg) |
+| Riding the lift (lit while moving, path guide beside it) | Room clear: stats and the recovered memory fragment |
+| ![Settings](docs/screenshots/09-settings.jpg) | ![Mobile](docs/screenshots/10-mobile.jpg) |
+| Settings: volume, sensitivity, shake, vibration, graphics | Phone layout with touch controls |
+
+All captured from the running game by `tests/screenshot_rooms.gd` (real recordings and rewinds, nothing staged).
 
 ## What's in it
 
@@ -62,9 +66,9 @@ Open the folder in Godot 4.8 and press F5. Running from the editor unlocks every
 godot --headless --path . --script res://tests/run_tests.gd
 ```
 
-34 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
+38 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
 
-Screenshots of every room (needs a window): `godot --path . --script res://tests/screenshot_rooms.gd -- <folder>`
+Showcase screenshots and every room (needs a window): `godot --path . --script res://tests/screenshot_rooms.gd -- <folder>`
 
 ## Building
 
@@ -73,6 +77,16 @@ Screenshots of every room (needs a window): `godot --path . --script res://tests
 ## Status
 
 Chapter 1 playable end to end on PC. Not yet tested on a real Android phone.
+
+Master visual and animation upgrade (2026-12-17):
+- Character: a jointed procedural rig (hips, knees, elbows, torso, head) with idle breathing, walk-to-run blend, takeoff stretch, air tuck, landing crouch, footstep sounds, and an arm reach when you use a lever. The suit glows blue while recording.
+- Echoes: glitching holograms with drifting scanlines. They build up from a ring of light after a rewind, dissolve in violet when cleared, and play the reach animation only on the tick where they really pulled the lever (driven by the recorded events, nothing invented).
+- Time effects: recording sends an energy ring across the floor; rewind gives a violet swirl with a colour split, a camera FOV kick and a light shake, and the floor grid pulses.
+- Facility: pillars with light strips, vents, conduits with status lights, a machinery wall with AETERNUM signage, a deep lower level and reactor towers below. All visual only (no collision), so puzzles are unchanged.
+- Puzzle feedback: plates glow cyan when you hold them and echo blue when an echo does; doors get frames with amber/cyan status lights; lifts get glowing edges, a path guide, and light up while moving.
+- Sound: footsteps, landing, echo appear/vanish, and a looping facility hum on separate Effects and Ambience volume buses.
+- UI: menu with the AETERNUM 2149 line and the idle player, fade-in screen transitions, Credits, a room clear screen with stats and a memory fragment panel, an echo counter and objective line on the HUD, and Settings with volume sliders, camera sensitivity and screen shake on/off.
+- Fixed: screen shake had been moving the camera off its arm (now uses the lens offsets).
 
 Game experience pass (2026-12-17):
 - Each echo's whole path is dotted on the floor (brighter dots where it pulls a lever), so you can plan around your past selves.

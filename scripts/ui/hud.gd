@@ -32,6 +32,8 @@ var _keys: Label
 var _toast_tween: Tween
 var _flash_tween: Tween
 var _shown_echoes := -1
+var _echo_count: Label
+var _objective: Label
 
 
 func _ready() -> void:
@@ -82,7 +84,12 @@ func _ready() -> void:
 	_echo_dots = HBoxContainer.new()
 	_echo_dots.alignment = BoxContainer.ALIGNMENT_CENTER
 	echo_row.add_child(_echo_dots)
+	_echo_count = UIKit.label("0 / 3", 16, Palette.ECHO_BLUE)
+	echo_row.add_child(_echo_count)
 	top_left.add_child(echo_row)
+	_objective = UIKit.label("OBJECTIVE  //  reach the exit beam", 14, Color(Palette.WHITE, 0.55))
+	_objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	top_left.add_child(_objective)
 
 	_rec_box = VBoxContainer.new()
 	_rec_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -231,7 +238,7 @@ func rewind_effect() -> void:
 	var fx := _rewind_fx.material as ShaderMaterial
 	_rewind_fx.visible = true
 	_rewind_tween = create_tween()
-	_rewind_tween.tween_method(func(v: float) -> void: fx.set_shader_parameter("amount", v), 1.0, 0.0, 0.55) \
+	_rewind_tween.tween_method(func(v: float) -> void: fx.set_shader_parameter("amount", v), 1.0, 0.0, 0.6) \
 			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	_rewind_tween.tween_callback(func() -> void: _rewind_fx.visible = false)
 
@@ -254,6 +261,7 @@ func _process(_delta: float) -> void:
 		_shown_echoes = count
 		for dot in _echo_dots.get_children():
 			dot.queue_free()
+		_echo_count.text = "%d / %d" % [count, world.max_echoes]
 		for i in world.max_echoes:
 			var dot := ColorRect.new()
 			dot.custom_minimum_size = Vector2(16, 16)
