@@ -6,11 +6,11 @@ Status on 2026-12-17: the game has **never been exported or run on a phone**. No
 
 | # | Blocker | Where | What to do |
 |---|---|---|---|
-| 1 | **No Android toolchain on this PC** | Editor | Install Godot 4.8 export templates (Editor > Manage Export Templates), Java 17 (OpenJDK) and the Android SDK (command-line tools, platform-tools, build-tools, a platform matching the target SDK). Godot 4.8 can set the SDK up for you. Point Editor Settings > Export > Android at both. |
+| 1 | ~~No Android toolchain on this PC~~ **Done 2026-12-17** | This PC | Java 17 (Temurin, `JAVA_HOME`), Android SDK at `C:\Android\Sdk` (`ANDROID_HOME`: platform-tools, build-tools 36.1.0 and 35.0.1, platforms 35 and 36), and the Godot 4.8 Android export templates (debug and release only, in `%APPDATA%\Godot\export_templates\4.8.stable`). Godot picks the paths up from the two environment variables. Godot 4.8 refuses to export without **build-tools 36.1.0**. For Gradle/AAB builds (blocker 2) also install `cmake` and the NDK version the build template asks for. |
 | 2 | **Exports an APK, Play needs an AAB** | `export_presets.cfg` | Project > Install Android Build Template, then in the Android preset set `gradle_build/use_gradle_build=true` and `gradle_build/export_format` = AAB, export to `builds/android/rewind.aab`. Keep APK for quick side-loading tests. The `android/` folder this creates is git-ignored. |
 | 3 | **Placeholder app ID** `com.example.rewind` | Android preset, `package/unique_name` | Play rejects `com.example.*`. Pick your own reverse-domain ID, e.g. `io.github.<your-github-name>.rewind`. **It can never change after the first upload.** |
 | 4 | **No release signing key** | Android preset, `keystore/release*` | Create an upload key once: `keytool -genkeypair -v -keystore rewind-upload.jks -alias rewind -keyalg RSA -keysize 2048 -validity 10000`. Keep it **outside** the repo with a backup. Enter path/alias/password in the preset's Keystore section, or as `GODOT_ANDROID_KEYSTORE_RELEASE_*` environment variables so they never land in `export_presets.cfg`. Turn on Play App Signing in the Play Console. |
-| 5 | **Target SDK** | Android preset, `gradle_build/target_sdk` | New Play apps must target **Android 16 (API 36)** ([Google Play target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878)). Open the preset in the 4.8 editor and check the shown default is 36 or higher; set it if not. Leave `min_sdk` at Godot's default. |
+| 5 | ~~Target SDK~~ **Done** | Android preset | Checked in the exported APK: `targetSdkVersion` 36 (Android 16), `minSdkVersion` 24 (Android 7.0). Recheck after switching to the Gradle build. |
 | 6 | **Play Console account and store listing** | Google | Your developer account ($25 one-time), privacy policy URL (the game collects nothing; still required), content rating questionnaire, data-safety form ("no data collected"), screenshots, feature graphic 1024x500, 512x512 icon (`assets/icon/icon_512.png`). New personal accounts must run a closed test (12+ testers for 14 days) before production. |
 | 7 | **Name check** | — | "REWIND" is a working title and very common. Search the Play Store and trademarks before you commit to it. |
 
@@ -24,14 +24,16 @@ Status on 2026-12-17: the game has **never been exported or run on a phone**. No
 - App and adaptive launcher icons (`assets/icon/`, regenerate with `python tools/make_icon.py`).
 - Version: `version/code=1`, `version/name="0.1.0"`. **Raise `version/code` by 1 for every upload.**
 - Safe areas: on-screen buttons, joystick and HUD keep clear of notches and rounded corners (reads the phone's safe area at runtime).
-- No permissions requested, no network, no ads, no analytics.
+- Only permission: `VIBRATE` (for the optional haptics). No network, no ads, no analytics.
 
 ## 3. First test build (side-load, no Play account needed)
 
-1. Do blocker 1 above.
-2. Turn on Developer options and USB debugging on the phone; plug it in.
+1. Blocker 1 is done on this PC. Command-line debug export (run in a new terminal so `JAVA_HOME`/`ANDROID_HOME` are set):
+   `godot --headless --path . --export-debug Android builds/android/rewind-debug.apk`
+   First build 2026-12-17: 28 MB, signed with Godot's debug key, arm64-v8a, launcher entry present. Not yet installed on a phone.
+2. Turn on Developer options and USB debugging on the phone; plug it in. `C:\Android\Sdk\platform-tools\adb.exe devices` must list it.
 3. In the editor, the Android icon appears at the top right (Remote Deploy). Click it: the game installs and starts on the phone with a debug key.
-4. Or: Project > Export > Android > Export Project (debug) to `builds/android/rewind.apk`, then `adb install -r builds/android/rewind.apk`.
+4. Or: Project > Export > Android > Export Project (debug) to `builds/android/rewind.apk`, then `adb install -r builds/android/rewind-debug.apk`.
 
 ## 4. Device test checklist
 
