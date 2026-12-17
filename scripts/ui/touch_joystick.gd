@@ -6,6 +6,8 @@ extends Control
 
 const RADIUS := 100.0
 
+## Where the idle stick is drawn (set by TouchControls to stay clear of notches).
+var rest_center := Vector2(170, 550)
 var _finger := -1
 var _origin := Vector2.ZERO
 var _knob := Vector2.ZERO
@@ -57,7 +59,7 @@ func _press(action: StringName, strength: float) -> void:
 
 
 func _draw() -> void:
-	var center := _origin if _finger != -1 else Vector2(170, get_viewport_rect().size.y - 170)
+	var center := _origin if _finger != -1 else rest_center
 	var knob := _knob if _finger != -1 else center
 	var alpha := 1.0 if _finger != -1 else 0.4
 	draw_circle(center, RADIUS, Color(1, 1, 1, 0.06 * alpha))

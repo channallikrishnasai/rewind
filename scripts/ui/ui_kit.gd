@@ -46,6 +46,19 @@ static func _box(background: Color, border: Color) -> StyleBoxFlat:
 	return box
 
 
+## Space taken by notches and rounded corners, in viewport pixels:
+## position = left/top inset, size = right/bottom inset. Zero on desktop.
+static func safe_insets(viewport: Viewport) -> Rect2:
+	if not OS.has_feature("mobile"):
+		return Rect2()
+	var window := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if window.x <= 0.0 or safe.size.x <= 0.0:
+		return Rect2()
+	var scale := viewport.get_visible_rect().size / window
+	return Rect2(safe.position.max(Vector2.ZERO) * scale, (window - safe.end).max(Vector2.ZERO) * scale)
+
+
 static func button(text: String, on_pressed: Callable, min_width := 320.0) -> Button:
 	var b := Button.new()
 	b.text = text

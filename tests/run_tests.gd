@@ -579,3 +579,149 @@ func test_touch_joystick_moves_player_actions() -> String:
 	if strength < 0.5:
 		return "dragging up gave move_forward %.2f" % strength
 	return "" if Input.get_action_strength("move_forward") == 0.0 else "lifting the finger did not release"
+
+
+func test_playthrough_room1_wake() -> String:
+	var room: TemporalWorld = await _play_room(0)
+	await _walk_to(room, Vector2(0, -1.6))
+	Input.action_press("move_forward")
+	Input.action_press("jump")
+	await _wait_physics(3)
+	Input.action_release("jump")
+	await _wait_physics(30)
+	Input.action_release("move_forward")
+	if room.player.global_position.y < 0.9:
+		return "could not jump onto the ledge (y = %.2f)" % room.player.global_position.y
+	return await _finish(room, Vector2(0, -7), 0)
+
+
+func test_playthrough_room3_two_plates() -> String:
+	var room: TemporalWorld = await _play_room(2)
+	var door := room.get_interactable(&"door") as Door
+	for plate in [Vector2(-4.5, 4), Vector2(4.5, 4)]:
+		room.start_recording()
+		await _walk_to(room, plate)
+		await _wait_physics(20)
+		room.rewind()
+	await _walk_to(room, Vector2(0, -0.8))
+	if not await _wait_until(func() -> bool: return door.is_active()):
+		return "two echoes did not open the door"
+	await _walk_to(room, Vector2(0, -3.5))
+	return await _finish(room, Vector2(-1, -6.5), 2)
+
+
+func test_playthrough_room6_chain() -> String:
+	var room: TemporalWorld = await _play_room(5)
+	var door_a := room.get_interactable(&"door_a") as Door
+	var door_b := room.get_interactable(&"door_b") as Door
+	room.start_recording()
+	await _walk_to(room, Vector2(3.5, 5))
+	await _wait_physics(20)
+	room.rewind()
+	room.start_recording()
+	await _walk_to(room, Vector2(-3.5, 1.3))
+	if not await _wait_until(func() -> bool: return door_a.is_active()):
+		return "echo 1 did not open door A"
+	await _walk_to(room, Vector2(-3.5, -1.5))
+	await _walk_to(room, Vector2(-4, -3.5))
+	await _wait_physics(20)
+	room.rewind()
+	await _walk_to(room, Vector2(-3.5, 1.3))
+	await _wait_until(func() -> bool: return door_a.is_active())
+	await _walk_to(room, Vector2(-3.5, -1.5))
+	await _walk_to(room, Vector2(3.5, -4.7))
+	if not await _wait_until(func() -> bool: return door_b.is_active()):
+		return "echo 2 did not open door B"
+	await _walk_to(room, Vector2(3.5, -7.5))
+	return await _finish(room, Vector2(0, -9.5), 2)
+
+
+func test_playthrough_room7_three_selves() -> String:
+	var room: TemporalWorld = await _play_room(6)
+	var doors: Array[Door] = [room.get_interactable(&"door_a"), room.get_interactable(&"door_b"), room.get_interactable(&"door_c")]
+	# Waypoints: in front of each door, then just past it.
+	var fronts: Array[Vector2] = [Vector2(-3.5, 3.3), Vector2(3.5, -2.7), Vector2(-3.5, -8.7)]
+	var pasts: Array[Vector2] = [Vector2(-3.5, 0.7), Vector2(3.5, -5.3), Vector2(-3.5, -11.3)]
+	var plates: Array[Vector2] = [Vector2(3.5, 6), Vector2(-3.5, -1), Vector2(3.5, -7)]
+	for take in 3:
+		room.start_recording()
+		for d in take:
+			await _walk_to(room, fronts[d])
+			if not await _wait_until(func() -> bool: return doors[d].is_active()):
+				return "take %d: door %d never opened" % [take + 1, d + 1]
+			await _walk_to(room, pasts[d])
+		await _walk_to(room, plates[take])
+		await _wait_physics(20)
+		room.rewind()
+	for d in 3:
+		await _walk_to(room, fronts[d])
+		if not await _wait_until(func() -> bool: return doors[d].is_active()):
+			return "final run: door %d never opened" % [d + 1]
+		await _walk_to(room, pasts[d])
+	return await _finish(room, Vector2(0, -13.5), 3)
+
+
+func test_progress_saves_best_and_shard() -> String:
+	var real_path := Progress.path
+	Progress.path = "user://test_progress.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.path))
+	var error := ""
+	if Progress.is_cleared(0) or Progress.best_echoes(0) != -1:
+		error = "fresh progress is not empty"
+	Progress.record_clear(0, 3, true)
+	Progress.record_clear(0, 1, false)
+	Progress.record_clear(0, 2, false)
+	if error == "" and not (Progress.is_cleared(0) and Progress.best_echoes(0) == 1 and Progress.has_shard(0)):
+		error = "expected cleared, best 1, shard kept; got %s, %d, %s" % [Progress.is_cleared(0), Progress.best_echoes(0), Progress.has_shard(0)]
+	if error == "" and (Progress.first_unfinished(8) != 1 or Progress.is_cleared(1)):
+		error = "next unfinished room should be room 2"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.path))
+	Progress.path = real_path
+	return error
+
+
+func test_hints_name_the_right_controls() -> String:
+	for i in Awakening.count():
+		var hint: String = Awakening.ROOMS[i].hint
+		for names: Dictionary in [Hud.KEY_NAMES, Hud.TOUCH_NAMES]:
+			var text := hint.format(names)
+			if "{" in text:
+				return "room %d hint has an unknown control name: %s" % [i + 1, text]
+		if "R)" in hint or "WASD" in hint:
+			return "room %d hint names a keyboard key directly" % [i + 1]
+	return ""
+
+
+func test_orbit_swipe_ignores_fingers_on_buttons() -> String:
+	var touch_controls := TouchControls.new()
+	_world.add_child(touch_controls)
+	var rig := GameCamera.create()
+	rig.touch_controls = touch_controls
+	_world.add_child(rig)
+	await process_frame
+	rig.set_mode(GameCamera.Mode.ORBIT)
+	var jump: TouchScreenButton = touch_controls._buttons["jump"]
+	var on_button := jump.position + Vector2.ONE * 64.0 * jump.scale.x
+	var free_spot := Vector2(touch_controls.get_viewport().get_visible_rect().size.x * 0.6, 200)
+	var results: Array[float] = []
+	for start: Vector2 in [on_button, free_spot]:
+		var yaw := rig._orbit_yaw
+		var press := InputEventScreenTouch.new()
+		press.index = 1
+		press.position = start
+		press.pressed = true
+		rig._unhandled_input(press)
+		var drag := InputEventScreenDrag.new()
+		drag.index = 1
+		drag.position = start + Vector2(-100, 0)
+		drag.relative = Vector2(-100, 0)
+		rig._unhandled_input(drag)
+		press.pressed = false
+		rig._unhandled_input(press)
+		results.append(absf(rig._orbit_yaw - yaw))
+	Settings.set_camera_mode(GameCamera.Mode.FIXED)
+	rig.queue_free()
+	touch_controls.queue_free()
+	if results[0] > 0.0:
+		return "a drag starting on JUMP turned the camera"
+	return "" if results[1] > 0.1 else "a swipe on free screen did not turn the camera"

@@ -15,6 +15,8 @@ extends Node3D
 ## (start state + echo recordings + live player), so every replay matches its recording.
 
 signal room_completed(echoes_used: int, shard_found: bool)
+## A rewind or clear just happened (not a fall or the start of a take): for the rewind effect.
+signal rewound
 signal world_reset
 signal recording_changed(recording: bool)
 signal message(text: String)
@@ -130,11 +132,14 @@ func rewind() -> void:
 		var data := recorder.finish()
 		_set_state(State.PLAYING)
 		if data.frame_count() >= MIN_RECORD_TICKS:
-			echo_manager.add(data)
+			var echo := echo_manager.add(data)
+			if echo:
+				echo.materialize()
 		else:
 			message.emit("Too short to keep")
 	Sfx.play(&"rewind")
 	reset_world()
+	rewound.emit()
 
 
 ## Drop every echo and any take in progress.
@@ -145,6 +150,7 @@ func reset_room() -> void:
 	echo_manager.clear()
 	Sfx.play(&"rewind", 0.8)
 	reset_world()
+	rewound.emit()
 
 
 ## Pull the lever in reach, if any. Applied on the next tick, the same way a replay applies it.

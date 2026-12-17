@@ -5,7 +5,16 @@ extends CanvasLayer
 
 signal pause_pressed
 
+const REWIND_SHADER := preload("res://assets/shaders/rewind.gdshader")
+## How each room hint names the controls, for keyboard and for touch.
+const KEY_NAMES := {"move": "WASD", "jump": "Space", "record": "R", "rewind": "Q", "use": "E", "clear": "Backspace"}
+const TOUCH_NAMES := {"move": "the left side of the screen", "jump": "JUMP", "record": "REC", "rewind": "REWIND", "use": "USE", "clear": "CLEAR"}
+
 var world: TemporalWorld
+var _root: Control
+var _info := {}
+var _rewind_fx: ColorRect
+var _rewind_tween: Tween
 var _title: Label
 var _hint: Label
 var _echo_dots: HBoxContainer
@@ -29,6 +38,17 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UIKit.theme()
 	add_child(root)
+	_root = root
+
+	_rewind_fx = ColorRect.new()
+	_rewind_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_rewind_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fx_material := ShaderMaterial.new()
+	fx_material.shader = REWIND_SHADER
+	_rewind_fx.material = fx_material
+	_rewind_fx.visible = false
+	add_child(_rewind_fx)
+	move_child(_rewind_fx, 0)  # under the HUD text, over the 3D view
 
 	_flash = ColorRect.new()
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -124,15 +144,34 @@ func _ready() -> void:
 	_keys.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_keys.offset_top = -34
 	root.add_child(_keys)
+	_fps.visible = OS.is_debug_build()
+	get_viewport().size_changed.connect(_fit_safe_area)
+	_fit_safe_area()
+
+
+## Keep HUD text and the pause button clear of notches and rounded corners.
+func _fit_safe_area() -> void:
+	var safe := UIKit.safe_insets(get_viewport())
+	_root.offset_left = safe.position.x
+	_root.offset_top = safe.position.y
+	_root.offset_right = -safe.size.x
+	_root.offset_bottom = -safe.size.y
 
 
 func show_room(new_world: TemporalWorld, info: Dictionary, touch: bool) -> void:
 	world = new_world
+	_info = info
 	_title.text = info.title
-	_hint.text = info.hint
-	_keys.visible = not touch
+	set_touch(touch)
 	_shown_echoes = -1
 	set_recording(false)
+
+
+## Name keyboard keys or on-screen buttons in the hint and prompts.
+func set_touch(touch: bool) -> void:
+	_keys.visible = not touch
+	if _info.has("hint"):
+		_hint.text = String(_info.hint).format(TOUCH_NAMES if touch else KEY_NAMES)
 
 
 func set_recording(recording: bool) -> void:
@@ -150,16 +189,38 @@ func toast(text: String) -> void:
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
 
 
-func flash() -> void:
+func flash(color := Palette.ECHO_BLUE, alpha := 0.35, seconds := 0.35) -> void:
 	if _flash_tween:
 		_flash_tween.kill()
-	_flash.color.a = 0.35
+	_flash.color = Color(color, alpha)
 	_flash_tween = create_tween()
-	_flash_tween.tween_property(_flash, "color:a", 0.0, 0.35)
+	_flash_tween.tween_property(_flash, "color:a", 0.0, seconds)
+
+
+## The signature rewind: the screen tears and washes blue for half a second, then settles.
+func rewind_effect() -> void:
+	flash(Palette.WHITE, 0.25, 0.25)
+	if _rewind_tween:
+		_rewind_tween.kill()
+	var fx := _rewind_fx.material as ShaderMaterial
+	_rewind_fx.visible = true
+	_rewind_tween = create_tween()
+	_rewind_tween.tween_method(func(v: float) -> void: fx.set_shader_parameter("amount", v), 1.0, 0.0, 0.55) \
+			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_rewind_tween.tween_callback(func() -> void: _rewind_fx.visible = false)
+
+
+## A take starts: orange flash and the REC label pops in.
+func record_start() -> void:
+	flash(Palette.DANGER, 0.3, 0.4)
+	_rec_label.pivot_offset = _rec_label.size / 2
+	_rec_label.scale = Vector2.ONE * 1.6
+	create_tween().tween_property(_rec_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _process(_delta: float) -> void:
-	_fps.text = "%d FPS" % Engine.get_frames_per_second()
+	if _fps.visible:
+		_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	if not is_instance_valid(world):
 		return
 	var count := world.echo_manager.count()

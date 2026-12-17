@@ -32,6 +32,7 @@ func _ready() -> void:
 	touch.process_mode = Node.PROCESS_MODE_PAUSABLE
 	touch.visible = false
 	add_child(touch)
+	camera.touch_controls = touch
 	_menu_layer = CanvasLayer.new()
 	_menu_layer.layer = 10
 	add_child(_menu_layer)
@@ -153,8 +154,9 @@ func start_room(index: int) -> void:
 	add_child(world)
 	world.room_completed.connect(_on_room_completed)
 	world.message.connect(hud.toast)
-	world.recording_changed.connect(hud.set_recording)
-	world.world_reset.connect(_on_world_reset)
+	world.recording_changed.connect(_on_recording_changed)
+	world.world_reset.connect(camera.snap)
+	world.rewound.connect(hud.rewind_effect)
 	camera.fixed_yaw_degrees = world.camera_yaw_degrees
 	camera.follow(world.player)
 	camera.frame_room(world.view_center, world.view_length)
@@ -174,9 +176,10 @@ func _unload_room() -> void:
 	touch.visible = false
 
 
-func _on_world_reset() -> void:
-	camera.snap()
-	hud.flash()
+func _on_recording_changed(recording: bool) -> void:
+	hud.set_recording(recording)
+	if recording:
+		hud.record_start()
 
 
 func _on_room_completed(echoes_used: int, shard: bool) -> void:
@@ -198,6 +201,7 @@ func apply_settings() -> void:
 	Engine.max_fps = 30 if low else 60
 	if world:
 		touch.visible = _touch_enabled()
+		hud.set_touch(touch.visible)
 
 
 func _touch_enabled() -> bool:

@@ -7,25 +7,25 @@ extends RefCounted
 const ROOMS: Array[Dictionary] = [
 	{
 		"title": "Wake",
-		"hint": "Move with WASD (or the left stick). Jump with Space. Walk into the light.",
+		"hint": "Move with {move}. Jump with {jump}. Walk into the light.",
 		"par": 0,
 		"log": "LOG 001 // Subject 001 revived. Memory: none. Temporal resonance: off the scale.",
 	},
 	{
 		"title": "First Echo",
-		"hint": "The door only stays open while the plate is held. Record (R), stand on the plate, then Rewind (Q). Your echo will hold it for you.",
+		"hint": "The door only stays open while the plate is held. Press {record}, stand on the plate, then press {rewind}. Your echo will hold it for you.",
 		"par": 1,
 		"log": "LOG 014 // The echoes are not recordings. They are you, a few seconds ago.",
 	},
 	{
 		"title": "Two Plates",
-		"hint": "This door needs both plates held at once. You can keep up to 3 echoes. Clear them with Backspace if you get stuck.",
+		"hint": "This door needs both plates held at once. You can keep up to 3 echoes. Clear them with {clear} if you get stuck.",
 		"par": 2,
 		"log": "LOG 027 // Director's note: never let the subject hold more than three. The facility can't.",
 	},
 	{
 		"title": "Timing",
-		"hint": "Pull levers with E. This one opens the gate only for a moment. Let an echo pull it while you wait by the gate.",
+		"hint": "Pull levers with {use}. This one opens the gate only for a moment. Let an echo pull it while you wait by the gate.",
 		"par": 1,
 		"log": "LOG 033 // Every rewind costs AETERNUM power. Somewhere above us, lights flicker.",
 	},

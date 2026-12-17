@@ -8,6 +8,7 @@ const SHADER := preload("res://assets/shaders/hologram.gdshader")
 
 var data: TimelineData
 var _material: ShaderMaterial
+var _reveal := 1.0
 
 
 func _ready() -> void:
@@ -31,6 +32,16 @@ func _ready() -> void:
 	add_child(visor)
 
 
+## Build the echo up from its feet with a bright scan line (played when a take becomes an echo).
+func materialize(seconds := 0.7) -> void:
+	_reveal = 0.0
+	_material.set_shader_parameter("reveal", 0.0)
+	var tween := create_tween()
+	tween.tween_method(func(v: float) -> void:
+		_reveal = v
+		_material.set_shader_parameter("reveal", v), 0.0, 1.0, seconds).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
 ## Echoes live under the room root, which sits at the world origin, so local = world position.
 func show_tick(tick: int) -> void:
 	position = data.position_at(tick)
@@ -38,3 +49,5 @@ func show_tick(tick: int) -> void:
 	if _material:
 		# Dim slightly once the recording has ended and the echo is just holding its pose.
 		_material.set_shader_parameter("strength", 1.0 if tick < data.frame_count() else 0.7)
+		if _reveal < 1.0:
+			_material.set_shader_parameter("base_y", global_position.y)

@@ -10,7 +10,7 @@ const BUTTONS := [
 	["interact", "USE", 48.0, Palette.CYAN],
 	["rewind", "REWIND", 76.0, Palette.ECHO_BLUE],
 	["record", "REC", 54.0, Palette.DANGER],
-	["reset_room", "CLEAR", 38.0, Palette.DIM],
+	["reset_room", "CLEAR", 44.0, Palette.DIM],
 ]
 const MARGIN := 28.0
 
@@ -47,14 +47,27 @@ func _ready() -> void:
 
 
 func _layout() -> void:
-	var s := get_viewport().get_visible_rect().size
+	var safe := UIKit.safe_insets(get_viewport())
+	var s := get_viewport().get_visible_rect().size - safe.size  # right/bottom edges clear of notches
+	_joystick.rest_center = Vector2(170 + safe.position.x, s.y - 170)
 	var jump := Vector2(s.x - MARGIN - 62, s.y - MARGIN - 62)
 	var rewind := Vector2(s.x - MARGIN - 76, jump.y - 178)
 	_place("jump", jump)
 	_place("interact", Vector2(jump.x - 150, s.y - MARGIN - 48))
 	_place("rewind", rewind)
 	_place("record", Vector2(rewind.x - 170, rewind.y + 40))
-	_place("reset_room", Vector2(s.x - MARGIN - 38, rewind.y - 132))
+	_place("reset_room", Vector2(s.x - MARGIN - 44, rewind.y - 138))
+
+
+## True if a touch at this point lands on (or right next to) an action button.
+func hits_button(point: Vector2) -> bool:
+	if not visible:
+		return false
+	for b: TouchScreenButton in _buttons.values():
+		var radius := 64.0 * b.scale.x
+		if point.distance_to(b.position + Vector2.ONE * radius) <= radius * 1.2:
+			return true
+	return false
 
 
 func _place(action: String, center: Vector2) -> void:

@@ -22,11 +22,15 @@ enum Mode { FIXED, ORBIT }
 @export_group("Orbit")
 @export var orbit_distance := 5.0
 @export var orbit_sensitivity := 0.005
-@export var touch_sensitivity := 0.008
+## Radians per viewport pixel: a swipe across half the screen turns about 180 degrees.
+@export var touch_sensitivity := 0.005
 @export var orbit_pitch_min_degrees := -75.0
 @export var orbit_pitch_max_degrees := 10.0
 
 var mode: Mode = Mode.FIXED
+## Set by Game so swipes that start on an action button don't turn the camera.
+var touch_controls: TouchControls
+var _drag_finger := -1
 var _room_center := Vector3.ZERO
 var _has_room := false
 var _orbit_yaw := 0.0
@@ -90,17 +94,22 @@ func _goal() -> Vector3:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_camera"):
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed and _drag_finger == -1 and touch.position.x > get_viewport().get_visible_rect().size.x * 0.5 \
+				and not (is_instance_valid(touch_controls) and touch_controls.hits_button(touch.position)):
+			_drag_finger = touch.index
+		elif not touch.pressed and touch.index == _drag_finger:
+			_drag_finger = -1
+	elif event.is_action_pressed("toggle_camera"):
 		toggle_mode()
 		get_viewport().set_input_as_handled()
 	elif mode != Mode.ORBIT:
 		return
 	elif event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		_rotate((event as InputEventMouseMotion).relative * orbit_sensitivity)
-	elif event is InputEventScreenDrag:
-		var drag := event as InputEventScreenDrag
-		if drag.position.x > get_viewport().get_visible_rect().size.x * 0.5:
-			_rotate(drag.relative * touch_sensitivity)
+	elif event is InputEventScreenDrag and (event as InputEventScreenDrag).index == _drag_finger:
+		_rotate((event as InputEventScreenDrag).relative * touch_sensitivity)
 
 
 func toggle_mode() -> void:
