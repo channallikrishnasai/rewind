@@ -25,6 +25,7 @@ func _initialize() -> void:
 
 	# 2. Third-person gameplay view.
 	game.start_room(2)
+	_clean()
 	_orbit(4.2, -14.0)
 	await _walk(Vector3(-2.5, 0.05, 2.0), 50)
 	await _save("02_gameplay")
@@ -37,35 +38,37 @@ func _initialize() -> void:
 	# 4. Rewind: violet distortion, player re-forms, echo builds up.
 	await _walk(Vector3(-4.5, 0.05, 4.0), 50)
 	game.world.rewind()
-	await _frames(7)
+	await _frames(12)
 	await _save("04_rewind")
 
 	# 5. Three holographic echoes (room 7), each a real recorded take.
 	game.start_room(6)
+	_clean()
 	for target: Vector3 in [Vector3(-2.0, 0.05, 4.5), Vector3(0.0, 0.05, 3.5), Vector3(2.0, 0.05, 4.5)]:
 		game.world.start_recording()
 		await _walk(target, 40)
 		await _frames(10)
 		game.world.rewind()
-	_orbit(7.0, -18.0)
-	game.world.player.global_position = Vector3(0, 0.05, 7.5)
+	_orbit(5.5, -22.0)
+	game.world.player.global_position = Vector3(0, 0.05, 6.2)
 	await _frames(70)
 	await _save("05_three_echoes")
 
 	# 6. Pressure plate held by an echo, door open (room 2).
 	game.start_room(1)
+	_clean()
 	game.world.start_recording()
 	await _walk(Vector3(-3, 0.05, 3), 60)
 	await _frames(10)
 	game.world.rewind()
 	await _walk(Vector3(1.5, 0.05, 1.6), 50)
-	_orbit(5.0, -16.0)
-	game.camera._orbit_yaw = deg_to_rad(-28.0)
+	game.camera.set_mode(GameCamera.Mode.FIXED)  # top-down: echo, plate and open door in one frame
 	await _frames(40)
 	await _save("06_plate_and_door")
 
 	# 7. Riding the lift (room 5).
 	game.start_room(4)
+	_clean()
 	var lift := game.world.get_interactable(&"lift") as MovingPlatform
 	game.world.player.global_position = lift.top_position_at(game.world.tick) + Vector3(0, 0.1, 0)
 	_orbit(6.0, -12.0)
@@ -76,6 +79,7 @@ func _initialize() -> void:
 	# 8. Room clear with the memory fragment (room 2).
 	game.camera.set_mode(GameCamera.Mode.FIXED)
 	game.start_room(1)
+	_clean()
 	game.world.start_recording()
 	await _walk(Vector3(-3, 0.05, 3), 60)
 	await _frames(10)
@@ -102,12 +106,35 @@ func _initialize() -> void:
 	await _save("10_mobile")
 	Settings.set_value("touch", "off")
 
+	# Character close-up: player beside a real echo.
+	Settings.set_value("touch", "off")
+	game.start_room(1)
+	_clean()
+	game.world.start_recording()
+	await _walk(Vector3(-1.2, 0.05, 4.0), 40)
+	await _frames(5)
+	game.world.rewind()
+	_orbit(2.6, -10.0)
+	game.camera._orbit_yaw = deg_to_rad(20.0)
+	await _walk(Vector3(0.4, 0.05, 4.6), 20)
+	await _frames(60)
+	await _save("11_character")
+
 	# Every room from the default puzzle camera.
 	for i in Awakening.count():
 		game.start_room(i)
 		await _frames(140)
 		await _save("room_%d" % (i + 1))
 	quit()
+
+
+## Hides the room title card and hint text so showcase shots show the scene, not tutorial text.
+func _clean() -> void:
+	if game.hud._intro_tween:
+		game.hud._intro_tween.kill()
+	game.hud._intro.modulate.a = 0.0
+	game.hud._hint.visible = false
+	game.hud._keys.visible = false
 
 
 func _orbit(distance: float, pitch_degrees: float) -> void:

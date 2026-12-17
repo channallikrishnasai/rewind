@@ -16,13 +16,15 @@ Android build, release blockers and device test checklist: [docs/ANDROID_RELEASE
 | ![Recording](docs/screenshots/03-recording.jpg) | ![Rewind](docs/screenshots/04-rewind.jpg) |
 | Recording starts: an energy ring at your feet, the floor lights blue | Rewind: violet time-swirl, the echo materialises |
 | ![Three echoes](docs/screenshots/05-three-echoes.jpg) | ![Plate and door](docs/screenshots/06-plate-and-door.jpg) |
-| Three real recorded echoes, each with its path on the floor | An echo holds the plate; door status lights turn cyan |
+| Three real recorded echoes, each with its path on the floor | An echo holds the lit plate (its path dotted behind it); the door is open |
 | ![Moving platform](docs/screenshots/07-moving-platform.jpg) | ![Room clear](docs/screenshots/08-room-clear.jpg) |
 | Riding the lift (lit while moving, path guide beside it) | Room clear: stats and the recovered memory fragment |
 | ![Settings](docs/screenshots/09-settings.jpg) | ![Mobile](docs/screenshots/10-mobile.jpg) |
 | Settings: volume, sensitivity, shake, vibration, graphics | Phone layout with touch controls |
+| ![Character](docs/screenshots/11-character.jpg) | ![Room 8](docs/screenshots/room-8-awakening.jpg) |
+| The player beside its echo from a moment ago | Room 8: bridge, lift and timed gate |
 
-All captured from the running game by `tests/screenshot_rooms.gd` (real recordings and rewinds, nothing staged).
+All captured from the running game by `tests/screenshot_rooms.gd` (real recordings and rewinds, nothing staged; the title card and hint text are hidden in the showcase shots).
 
 ## What's in it
 
