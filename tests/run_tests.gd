@@ -7,7 +7,7 @@ extends SceneTree
 
 const REQUIRED_ACTIONS: Array[StringName] = [
 	&"move_forward", &"move_back", &"move_left", &"move_right",
-	&"jump", &"interact", &"record", &"rewind", &"toggle_camera",
+	&"jump", &"interact", &"record", &"rewind", &"toggle_camera", &"reset_room", &"pause",
 ]
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 
@@ -15,11 +15,12 @@ var _world: Node3D
 
 
 func _initialize() -> void:
+	var only := OS.get_environment("TEST")  # optional: run tests whose name contains this
 	var failures := 0
 	var count := 0
 	for m: Dictionary in get_method_list():
 		var method_name: String = m.name
-		if not method_name.begins_with("test_"):
+		if not method_name.begins_with("test_") or (only != "" and not only in method_name):
 			continue
 		count += 1
 		_world = Node3D.new()
@@ -51,11 +52,7 @@ func _wait_physics(frames: int) -> void:
 ## Big floor with its top at y = 0, plus a player standing on it at the origin.
 func _spawn_player_on_floor() -> Player:
 	var floor_body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(100, 1, 100)
-	shape.shape = box
-	floor_body.add_child(shape)
+	floor_body.add_child(Palette.box_shape(Vector3(100, 1, 100)))
 	floor_body.position.y = -0.5
 	_world.add_child(floor_body)
 	var player: Player = PLAYER_SCENE.instantiate()
@@ -63,6 +60,38 @@ func _spawn_player_on_floor() -> Player:
 	_world.add_child(player)
 	await _wait_physics(30)
 	return player
+
+
+## A small room: 40 x 40 floor, spawn at the origin, exit far away. `build` adds the rest.
+func _make_room(build: Callable) -> TemporalWorld:
+	var b := RoomBuilder.new()
+	b.floor_rect(-20, 20, 20, -20)
+	b.spawn(0, 0)
+	b.exit(15, -15)
+	build.call(b)
+	_world.add_child(b.world)
+	await _wait_physics(10)
+	return b.world
+
+
+## A recording that stands still at one spot for `frames` ticks.
+func _standing_at(position: Vector3, frames := 30) -> TimelineData:
+	var data := TimelineData.new()
+	for i in frames:
+		data.positions.append(position)
+		data.yaws.append(0.0)
+	return data
+
+
+## Record a take of walking forward for `frames` physics frames, then rewind.
+func _record_walk(world: TemporalWorld, frames: int) -> void:
+	world.start_recording()
+	Input.action_press("move_forward")
+	await _wait_physics(frames)
+	Input.action_release("move_forward")
+	await _wait_physics(5)
+	world.rewind()
+	await _wait_physics(1)
 
 
 # --- Milestone 0: project setup ---
@@ -92,13 +121,12 @@ func test_main_scene_loads() -> String:
 	if packed == null:
 		return "could not load main scene: %s" % path
 	var node := packed.instantiate()
-	var ok := node is Node3D and node.get_node_or_null("Player") is Player \
-			and node.get_node_or_null("CameraRig") is GameCamera
+	var ok := node is Game
 	node.free()
-	return "" if ok else "main scene is missing Player or CameraRig"
+	return "" if ok else "main scene root is not Game"
 
 
-# --- Milestone 1: player ---
+# --- Milestone 1: player and camera ---
 
 func test_player_lands_on_floor() -> String:
 	var player: Player = await _spawn_player_on_floor()
@@ -138,14 +166,10 @@ func test_player_jumps() -> String:
 	return "" if player.position.y > 0.3 else "player did not leave the ground, y = %.3f" % player.position.y
 
 
-# --- Milestone 1: camera ---
-
 func test_camera_modes_change_view() -> String:
 	var player: Player = await _spawn_player_on_floor()
-	var rig: GameCamera = load("res://scripts/camera/game_camera.gd").new()
-	var arm := SpringArm3D.new()
-	arm.name = "SpringArm3D"
-	rig.add_child(arm)
+	var rig := GameCamera.create()
+	var arm: SpringArm3D = rig.get_node("SpringArm3D")
 	rig.target = player
 	rig.fixed_yaw_degrees = 45.0
 	_world.add_child(rig)
@@ -156,3 +180,402 @@ func test_camera_modes_change_view() -> String:
 	rig.mode = GameCamera.Mode.ORBIT
 	await process_frame
 	return "" if arm.spring_length == rig.orbit_distance else "orbit mode did not apply distance"
+
+
+# --- Milestone 2/3: the echo system (the required test scenes) ---
+
+func test_echo_repeats_movement() -> String:
+	var world: TemporalWorld = await _make_room(func(_b: RoomBuilder) -> void: pass)
+	world.start_recording()
+	Input.action_press("move_forward")
+	await _wait_physics(30)
+	Input.action_release("move_forward")
+	await _wait_physics(10)
+	var end_position := world.player.global_position
+	var recorded_ticks := world.tick
+	world.rewind()
+	if world.echo_manager.count() != 1:
+		return "expected 1 echo, got %d" % world.echo_manager.count()
+	if world.player.global_position.distance_to(world.spawn_position) > 0.01:
+		return "rewind did not return the player to spawn"
+	var echo: EchoController = world.echo_manager.echoes()[0]
+	await _wait_physics(recorded_ticks / 2)
+	if echo.position.z > -0.5 or echo.position.z < end_position.z + 0.5:
+		return "echo should be part-way along its path, at z = %.2f" % echo.position.z
+	await _wait_physics(recorded_ticks)
+	if echo.position.distance_to(end_position) > 0.01:
+		return "echo ended at %s, recording ended at %s" % [echo.position, end_position]
+	return ""
+
+
+func test_echo_activates_plate() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.plate(&"plate", 0, -6)
+		b.door(&"door", 6, -6, [&"plate"]))
+	var plate := world.get_interactable(&"plate") as PressurePlate
+	var door := world.get_interactable(&"door") as Door
+	await _wait_physics(5)
+	if plate.pressed:
+		return "plate pressed with nobody on it"
+	world.echo_manager.add(_standing_at(Vector3(0, 0.05, -6)))
+	await _wait_physics(30)
+	if not plate.pressed:
+		return "echo standing on the plate did not press it"
+	return "" if door.is_active() else "door wired to the plate did not open"
+
+
+func test_two_echoes_on_two_plates() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.plate(&"a", -5, -6)
+		b.plate(&"b", 5, -6)
+		b.door(&"door", 0, -10, [&"a", &"b"]))
+	var door := world.get_interactable(&"door") as Door
+	world.echo_manager.add(_standing_at(Vector3(-5, 0.05, -6)))
+	await _wait_physics(30)
+	if door.open_amount > 0.0:
+		return "door opened with only one of its two plates held"
+	world.echo_manager.add(_standing_at(Vector3(5, 0.05, -6)))
+	await _wait_physics(30)
+	return "" if door.is_active() else "door did not open with both plates held"
+
+
+func test_echo_on_moving_platform() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.platform(&"lift", 0, 0, Vector2(3, 3), Vector3(0, 2, 0), 3.0))
+	var lift := world.get_interactable(&"lift") as MovingPlatform
+	world.start_recording()
+	await _wait_physics(100)  # ride the lift up while recording
+	var top_y := world.player.global_position.y
+	if top_y < 1.5:
+		return "player did not ride the lift up (y = %.2f)" % top_y
+	world.rewind()
+	var echo: EchoController = world.echo_manager.echoes()[0]
+	var worst := 0.0
+	for i in 90:
+		await physics_frame
+		worst = maxf(worst, absf(echo.position.y - lift.top_position_at(world.tick).y))
+	if worst > 0.1:
+		return "echo drifted from the lift by %.3f m" % worst
+	return "" if echo.position.y > 1.5 else "echo did not rise with the lift"
+
+
+func test_rewind_restores_world() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.lever(&"lever", 1, 1)
+		b.door(&"door", 4, -4, [&"lever"])
+		b.platform(&"lift", 8, 8, Vector2(2, 2), Vector3(4, 0, 0), 2.0)
+		b.shard(&"shard", 0, 0.9, 1.0))
+	var lever := world.get_interactable(&"lever") as Lever
+	var door := world.get_interactable(&"door") as Door
+	var lift := world.get_interactable(&"lift") as MovingPlatform
+	var shard := world.get_interactable(&"shard") as MemoryShard
+	world.player.global_position = Vector3(0, 0.05, 1.0)  # stand in the shard, next to the lever
+	if not world.request_interact():
+		return "lever was not in reach"
+	await _wait_physics(40)
+	if not (lever.on and door.is_active() and shard.collected):
+		return "set-up failed: lever %s, door %s, shard %s" % [lever.on, door.is_active(), shard.collected]
+	world.rewind()
+	if world.tick != 0 or lever.on or door.open_amount != 0.0 or shard.collected:
+		return "rewind left state behind: tick %d lever %s door %.2f shard %s" % [world.tick, lever.on, door.open_amount, shard.collected]
+	var lift_body := lift.get_child(0) as Node3D
+	if lift_body.position != lift.offset_at(0):
+		return "lift not back at its start: %s vs %s (child %s)" % [lift_body.position, lift.offset_at(0), lift_body]
+	return "" if world.player.global_position.distance_to(world.spawn_position) < 0.01 else "player not back at spawn"
+
+
+func test_echo_limit_enforced() -> String:
+	var world: TemporalWorld = await _make_room(func(_b: RoomBuilder) -> void: pass)
+	for i in 3:
+		await _record_walk(world, 20)
+	if world.echo_manager.count() != 3:
+		return "expected 3 echoes, got %d" % world.echo_manager.count()
+	if world.start_recording():
+		return "a 4th recording was allowed"
+	return "" if world.echo_manager.count() == 3 and world.state == TemporalWorld.State.PLAYING else "limit broke the state"
+
+
+func test_interrupted_recording_keeps_earlier_echoes() -> String:
+	var world: TemporalWorld = await _make_room(func(_b: RoomBuilder) -> void: pass)
+	await _record_walk(world, 25)
+	var first := world.echo_manager.echoes()[0].data
+	var frames_before := first.frame_count()
+	var last_before := first.position_at(frames_before - 1)
+	# Take 2 is interrupted by falling out of the room.
+	world.start_recording()
+	await _wait_physics(20)
+	world.player.global_position = Vector3(0, -5, 0)
+	await _wait_physics(3)
+	if world.state != TemporalWorld.State.PLAYING or world.echo_manager.count() != 1:
+		return "fall should cancel the take and keep exactly 1 echo (got %d)" % world.echo_manager.count()
+	# Take 3 is too short to keep, so it must be dropped without touching echo 1.
+	world.start_recording()
+	await _wait_physics(3)
+	world.rewind()
+	if world.echo_manager.count() != 1:
+		return "a too-short take was kept"
+	var same := first.frame_count() == frames_before and first.position_at(frames_before - 1) == last_before
+	return "" if same else "the first echo's recording was changed"
+
+
+func test_echoes_cleaned_up() -> String:
+	var world: TemporalWorld = await _make_room(func(_b: RoomBuilder) -> void: pass)
+	await _record_walk(world, 20)
+	await _record_walk(world, 20)
+	if world.echo_manager.get_child_count() != 2:
+		return "expected 2 echo nodes"
+	world.reset_room()
+	if world.echo_manager.count() != 0 or world.echo_manager.get_child_count() != 0:
+		return "reset_room left echoes behind"
+	await process_frame
+	return ""
+
+
+func test_lever_event_replays_on_same_tick() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.lever(&"lever", 0, -1))
+	var lever := world.get_interactable(&"lever") as Lever
+	world.start_recording()
+	await _wait_physics(20)
+	world.request_interact()
+	await _wait_physics(1)
+	var pulled_on := world.tick
+	await _wait_physics(10)
+	world.player.global_position = Vector3(10, 0.05, 10)  # walk away so only the echo can pull it
+	world.rewind()
+	world.player.global_position = Vector3(10, 0.05, 10)
+	var replayed_on := -1
+	for i in 40:
+		await physics_frame
+		if lever.on and replayed_on == -1:
+			replayed_on = world.tick
+	return "" if replayed_on == pulled_on else "pulled on tick %d, replayed on tick %d" % [pulled_on, replayed_on]
+
+
+func test_timed_lever_turns_itself_off() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.lever(&"lever", 0, -1, 0.5))
+	var lever := world.get_interactable(&"lever") as Lever
+	world.request_interact()
+	await _wait_physics(5)
+	if not lever.on:
+		return "timed lever did not switch on"
+	await _wait_physics(35)
+	return "" if not lever.on else "timed lever did not switch off after 0.5 s"
+
+
+func test_exit_completes_room() -> String:
+	var world: TemporalWorld = await _make_room(func(_b: RoomBuilder) -> void: pass)
+	var result := []
+	world.room_completed.connect(func(echoes: int, shard: bool) -> void: result.append([echoes, shard]))
+	world.player.global_position = Vector3(15, 0.05, -15)
+	await _wait_physics(3)
+	if result.size() != 1:
+		return "room_completed fired %d times" % result.size()
+	return "" if world.state == TemporalWorld.State.COMPLETE else "state is not COMPLETE"
+
+
+# --- Chapter 1 rooms ---
+
+func test_all_rooms_build_cleanly() -> String:
+	for i in Awakening.count():
+		var room := Awakening.build_room(i)
+		_world.add_child(room)
+		await _wait_physics(20)
+		if not room.errors.is_empty():
+			return "room %d: %s" % [i + 1, ", ".join(room.errors)]
+		if not room.player.is_on_floor():
+			return "room %d: player does not land at spawn (y = %.2f)" % [i + 1, room.player.global_position.y]
+		if room.state != TemporalWorld.State.PLAYING:
+			return "room %d: finished on its own" % [i + 1]
+		room.free()
+	return ""
+
+
+func test_every_door_opens_when_helped() -> String:
+	# In every room: one synthetic echo stands on each plate, one pulls each lever.
+	# Every door and bridge must open at some point (timed gates close again, that's fine).
+	for i in Awakening.count():
+		var room := Awakening.build_room(i)
+		_world.add_child(room)
+		await _wait_physics(2)
+		var doors: Array[Door] = []
+		for child in room.get_children():
+			if child is PressurePlate:
+				room.echo_manager.max_echoes = 99  # the test helpers may exceed the room limit
+				room.echo_manager.add(_standing_at(child.global_position + Vector3(0, 0.05, 0)))
+			elif child is Lever:
+				var pull := _standing_at(room.spawn_position, 10)
+				pull.events.append(TimelineEvent.new(5, TimelineEvent.Type.INTERACT, child.temporal_id))
+				room.echo_manager.max_echoes = 99
+				room.echo_manager.add(pull)
+			elif child is Door:
+				doors.append(child)
+		for door in doors:
+			if door.open_amount > 0.0:
+				return "room %d: %s is open before anyone helps" % [i + 1, door.temporal_id]
+		var opened := {}
+		for frame in 60:
+			await physics_frame
+			for door in doors:
+				if door.is_active():
+					opened[door.temporal_id] = true
+		for door in doors:
+			if not opened.has(door.temporal_id):
+				return "room %d: %s never opened with every plate held and lever pulled" % [i + 1, door.temporal_id]
+		room.free()
+	return ""
+
+
+# --- Full playthroughs: real takes, real rewinds, simulated thumbs ---
+
+## Steer the player toward a point with the normal move actions. Returns true on arrival.
+func _walk_to(world: TemporalWorld, target: Vector2, max_frames := 900) -> bool:
+	for i in max_frames:
+		var p := world.player.global_position
+		var d := Vector2(target.x - p.x, target.y - p.z)
+		if d.length() < 0.25 or world.state == TemporalWorld.State.COMPLETE:
+			_steer(Vector2.ZERO)
+			return true
+		_steer(d.normalized())
+		await physics_frame
+	_steer(Vector2.ZERO)
+	return false
+
+
+func _steer(v: Vector2) -> void:
+	for pair in [["move_right", v.x], ["move_left", -v.x], ["move_back", v.y], ["move_forward", -v.y]]:
+		if pair[1] > 0.01:
+			Input.action_press(pair[0], pair[1])
+		else:
+			Input.action_release(pair[0])
+
+
+func _wait_until(condition: Callable, max_frames := 900) -> bool:
+	for i in max_frames:
+		if condition.call():
+			return true
+		await physics_frame
+	return false
+
+
+func _play_room(index: int) -> TemporalWorld:
+	var room := Awakening.build_room(index)
+	_world.add_child(room)
+	await _wait_physics(10)
+	return room
+
+
+func _finish(room: TemporalWorld, exit: Vector2, echoes: int) -> String:
+	if not await _walk_to(room, exit):
+		return "could not reach the exit (stuck at %s)" % room.player.global_position
+	await _wait_physics(2)
+	if room.state != TemporalWorld.State.COMPLETE:
+		return "reached the exit but the room did not complete"
+	return "" if room.echo_manager.count() == echoes else "used %d echoes, expected %d" % [room.echo_manager.count(), echoes]
+
+
+func test_playthrough_room2_first_echo() -> String:
+	var room: TemporalWorld = await _play_room(1)
+	var door := room.get_interactable(&"door") as Door
+	room.start_recording()
+	await _walk_to(room, Vector2(-3, 3))
+	await _wait_physics(20)
+	room.rewind()
+	await _walk_to(room, Vector2(2.5, 0))
+	if not await _wait_until(func() -> bool: return door.is_active()):
+		return "echo never held the door open"
+	await _walk_to(room, Vector2(2.5, -3.5))
+	return await _finish(room, Vector2(0, -6.5), 1)
+
+
+func test_playthrough_room4_timing() -> String:
+	var room: TemporalWorld = await _play_room(3)
+	var gate := room.get_interactable(&"gate") as Door
+	room.start_recording()
+	await _walk_to(room, Vector2(-4.3, 6.3))
+	await _wait_until(func() -> bool: return room.tick >= 240)  # pull at 4 s
+	if not room.request_interact():
+		return "lever not in reach"
+	await _wait_physics(10)
+	room.rewind()
+	await _walk_to(room, Vector2(4.5, -2.6))
+	if not await _wait_until(func() -> bool: return gate.is_active()):
+		return "echo's lever pull never opened the gate"
+	await _walk_to(room, Vector2(4.5, -5.5))
+	return await _finish(room, Vector2(1, -8), 1)
+
+
+func test_playthrough_room5_ascent() -> String:
+	var room: TemporalWorld = await _play_room(4)
+	var bridge := room.get_interactable(&"bridge") as Door
+	room.start_recording()
+	await _walk_to(room, Vector2(-2, 6))
+	if not await _wait_until(func() -> bool: return room.player.global_position.y > 2.4):
+		return "the lift never carried the player up"
+	await _walk_to(room, Vector2(-4.5, 6))
+	await _wait_physics(20)
+	room.rewind()
+	await _walk_to(room, Vector2(0, -1.4))
+	if not await _wait_until(func() -> bool: return bridge.is_active()):
+		return "echo on the high plate never raised the bridge"
+	await _walk_to(room, Vector2(0, -9.8))
+	return await _finish(room, Vector2(0, -12), 1)
+
+
+func test_playthrough_room8_awakening() -> String:
+	var room: TemporalWorld = await _play_room(7)
+	var bridge := room.get_interactable(&"bridge") as Door
+	var gate := room.get_interactable(&"gate") as Door
+	# Take 1: hold the bridge plate.
+	room.start_recording()
+	await _walk_to(room, Vector2(4.5, 6))
+	await _wait_physics(20)
+	room.rewind()
+	# Take 2: ride the lift and pull the timed lever late, at 9 s.
+	room.start_recording()
+	await _walk_to(room, Vector2(-2, 0))
+	if not await _wait_until(func() -> bool: return room.player.global_position.y > 2.4):
+		return "the lift never carried the player up"
+	await _walk_to(room, Vector2(-3.9, -1.1))
+	await _wait_until(func() -> bool: return room.tick >= 540)
+	if not room.request_interact():
+		return "lever not in reach from the ledge"
+	await _wait_physics(10)
+	room.rewind()
+	# Live: cross the bridge, wait at the gate, go through when the echo pulls the lever.
+	await _walk_to(room, Vector2(0, -2.4))
+	if not await _wait_until(func() -> bool: return bridge.is_active()):
+		return "bridge never rose"
+	await _walk_to(room, Vector2(0, -12.6))
+	if room.player.global_position.y < 0:
+		return "fell off the bridge"
+	if not await _wait_until(func() -> bool: return gate.is_active()):
+		return "gate never opened"
+	return await _finish(room, Vector2(0, -15.5), 2)
+
+
+func test_touch_joystick_moves_player_actions() -> String:
+	var stick := TouchJoystick.new()
+	_world.add_child(stick)
+	await process_frame
+	var screen := stick.get_viewport_rect().size
+	var start := Vector2(200, screen.y - 200)
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = start
+	touch.pressed = true
+	stick._input(touch)  # headless runs do not route screen touches, so feed the stick directly
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = start + Vector2(0, -80)  # push up = forward
+	drag.relative = Vector2(0, -80)
+	stick._input(drag)  # headless runs do not route screen touches, so feed the stick directly
+	await process_frame
+	var strength := Input.get_action_strength("move_forward")
+	touch.pressed = false
+	stick._input(touch)  # headless runs do not route screen touches, so feed the stick directly
+	await process_frame
+	if strength < 0.5:
+		return "dragging up gave move_forward %.2f" % strength
+	return "" if Input.get_action_strength("move_forward") == 0.0 else "lifting the finger did not release"

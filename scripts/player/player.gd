@@ -9,16 +9,19 @@ extends CharacterBody3D
 ## Movement is rotated by this node's yaw (the camera rig). Null = world axes.
 @export var camera_rig: Node3D
 
+## Off while a room-complete screen is showing.
+var controls_enabled := true
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= _gravity * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif controls_enabled and Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
+		Sfx.play(&"jump")
 
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if controls_enabled else Vector2.ZERO
 	var direction := Vector3(input.x, 0.0, input.y)
 	if camera_rig:
 		direction = direction.rotated(Vector3.UP, camera_rig.global_rotation.y)

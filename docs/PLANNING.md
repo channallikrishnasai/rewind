@@ -1,5 +1,11 @@
 # REWIND — Planning & Feasibility Assessment
 
+> **Status (2026-12-17):** M0–M4 done, M6 partly done, M7 done for Chapter 1 (8 rooms), M5 code done
+> (touch controls, Android preset) but not yet exported or tested on a phone. Decisions taken:
+> camera Fixed by default + Orbit option; echoes not solid; echo limit blocks new takes
+> (Clear resets); 20 s takes; no physics crates; frames stored as packed arrays (no per-frame
+> TimelineFrame objects); recording samples after the player moves so echoes ride lifts exactly.
+
 *Working title. See §12: the name needs a trademark / Play Store check before you spend money on art or a store page.*
 
 ---
