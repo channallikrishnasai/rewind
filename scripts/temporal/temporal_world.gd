@@ -39,6 +39,8 @@ const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 @export var view_length := 16.0
 
 var tick := 0
+## The tick the last rewind() came from (the rewind cinematic plays echoes back from here).
+var rewound_from := 0
 var state := State.PLAYING
 var player: Player
 var echo_manager: EchoManager
@@ -91,6 +93,7 @@ func _step() -> void:
 	for event in _queued:
 		event.tick = tick
 		events.append(event)
+		player.model.interact()  # same tick an echo will replay it, so the bodies match
 		if state == State.RECORDING:
 			recorder.record_event(event)
 	_queued.clear()
@@ -138,6 +141,7 @@ func rewind() -> void:
 		else:
 			message.emit("Too short to keep")
 	Sfx.play(&"rewind")
+	rewound_from = tick
 	reset_world()
 	rewound.emit()
 
@@ -148,6 +152,7 @@ func reset_room() -> void:
 		return
 	_cancel_recording()
 	echo_manager.clear()
+	rewound_from = 0
 	Sfx.play(&"rewind", 0.8)
 	reset_world()
 	rewound.emit()
@@ -208,6 +213,8 @@ func reset_world() -> void:
 	player.global_position = spawn_position
 	player.rotation = Vector3(0, spawn_yaw, 0)
 	player.velocity = Vector3.ZERO
+	if player.model:
+		player.model.reset()  # tick 0: the player and every echo start from the same pose
 	for interactable in _interactables:
 		interactable.reset_state()
 	echo_manager.show_tick(0)
@@ -283,4 +290,4 @@ class _RecordSampler extends Node:
 
 	func _physics_process(_delta: float) -> void:
 		if world.state == State.RECORDING and world.tick > 0 and world.recorder.frame_count() == world.tick:
-			world.recorder.record_frame(world.player.global_position, world.player.rotation.y)
+			world.recorder.record_frame(world.player.global_position, world.player.rotation.y, world.player.is_on_floor())

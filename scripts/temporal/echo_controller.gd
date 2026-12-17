@@ -143,9 +143,12 @@ func show_tick(tick: int) -> void:
 	var step := position - _last_position
 	_last_position = position
 	if _model:
-		# A jump of more than a step means a rewind, not walking.
-		var velocity := step / TICK if step.length() < 0.5 else Vector3.ZERO
-		_model.animate(velocity, absf(velocity.y) < 1.5, TICK)
+		if tick == 0:
+			_model.reset()  # same start pose as the player at tick 0, so every tick matches
+		else:
+			# A jump of more than a step means a rewind, not walking.
+			var velocity := step / TICK if step.length() < 0.5 else Vector3.ZERO
+			_model.animate(velocity, data.grounded_at(tick), TICK)
 	if _materials.is_empty():
 		return
 	# Dim slightly once the recording has ended and the echo is just holding its pose.

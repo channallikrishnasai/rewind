@@ -37,9 +37,13 @@ func _initialize() -> void:
 
 	# 4. Rewind: violet distortion, player re-forms, echo builds up.
 	await _walk(Vector3(-4.5, 0.05, 4.0), 50)
-	game.world.rewind()
-	await _frames(12)
+	await _walk(Vector3(-4.5, 0.05, 1.0), 50)
+	game.world.rewind()  # plays the rewind cinematic: the take runs backwards to the start
+	await _frames(14)
 	await _save("04_rewind")
+	await _frames(10)
+	await _save("04b_rewind_late")
+	_skip()
 
 	# 5. Three holographic echoes (room 7), each a real recorded take.
 	game.start_room(6)
@@ -49,6 +53,7 @@ func _initialize() -> void:
 		await _walk(target, 40)
 		await _frames(10)
 		game.world.rewind()
+		_skip()
 	_orbit(5.5, -22.0)
 	game.world.player.global_position = Vector3(0, 0.05, 6.2)
 	await _frames(70)
@@ -61,6 +66,7 @@ func _initialize() -> void:
 	await _walk(Vector3(-3, 0.05, 3), 60)
 	await _frames(10)
 	game.world.rewind()
+	_skip()
 	await _walk(Vector3(1.5, 0.05, 1.6), 50)
 	game.camera.set_mode(GameCamera.Mode.FIXED)  # top-down: echo, plate and open door in one frame
 	await _frames(40)
@@ -84,6 +90,7 @@ func _initialize() -> void:
 	await _walk(Vector3(-3, 0.05, 3), 60)
 	await _frames(10)
 	game.world.rewind()
+	_skip()
 	await _walk(Vector3(1.5, 0.05, 0.5), 40)
 	await _walk(Vector3(-3.5, 0.05, -6.5), 70)
 	await _walk(Vector3(0, 0.05, -6.5), 40)
@@ -114,11 +121,24 @@ func _initialize() -> void:
 	await _walk(Vector3(-1.2, 0.05, 4.0), 40)
 	await _frames(5)
 	game.world.rewind()
+	_skip()
 	_orbit(2.6, -10.0)
 	game.camera._orbit_yaw = deg_to_rad(20.0)
 	await _walk(Vector3(0.4, 0.05, 4.6), 20)
 	await _frames(60)
 	await _save("11_character")
+
+	# Stride: side view of the player running (real movement, feet planted by IK).
+	game.start_room(0)
+	_clean()
+	_orbit(3.4, -8.0)
+	game.world.player.global_position = Vector3(-3.0, 0.05, 3.0)
+	Input.action_press("move_right", 0.55)  # walk across the view, seen from the side
+	await _frames(45)
+	await _save("12_stride")
+	await _frames(9)
+	await _save("12b_stride")
+	Input.action_release("move_right")
 
 	# Every room from the default puzzle camera.
 	for i in Awakening.count():
@@ -135,6 +155,12 @@ func _clean() -> void:
 	game.hud._intro.modulate.a = 0.0
 	game.hud._hint.visible = false
 	game.hud._keys.visible = false
+
+
+## Ends the rewind cinematic at once (the script drives the world directly, like a skip).
+func _skip() -> void:
+	if game._cinematic:
+		game._end_rewind_cinematic()
 
 
 func _orbit(distance: float, pitch_degrees: float) -> void:

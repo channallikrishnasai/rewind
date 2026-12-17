@@ -14,9 +14,10 @@ func start() -> void:
 	_data = TimelineData.new()
 
 
-func record_frame(position: Vector3, yaw: float) -> void:
+func record_frame(position: Vector3, yaw: float, on_floor := true) -> void:
 	_data.positions.append(position)
 	_data.yaws.append(yaw)
+	_data.grounded.append(1 if on_floor else 0)
 
 
 func record_event(event: TimelineEvent) -> void:

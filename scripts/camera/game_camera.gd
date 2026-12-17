@@ -102,6 +102,11 @@ func follow(new_target: Node3D) -> void:
 	snap()
 
 
+## Glide to another target without snapping or resetting the view (the rewind cinematic).
+func track(new_target: Node3D) -> void:
+	target = new_target
+
+
 ## Fit the fixed view to a room: aim near its centre, back off far enough to see all of it.
 func frame_room(center: Vector3, length: float) -> void:
 	_room_center = center

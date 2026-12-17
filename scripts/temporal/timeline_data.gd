@@ -7,6 +7,9 @@ extends RefCounted
 
 var positions := PackedVector3Array()
 var yaws := PackedFloat32Array()
+## 1 = the recorded player was on the floor. Position alone can't tell a jump's peak from
+## standing, so the echo's body reads this to land and take off on the same ticks.
+var grounded := PackedByteArray()
 var events: Array[TimelineEvent] = []
 
 
@@ -21,6 +24,12 @@ func position_at(tick: int) -> Vector3:
 
 func yaw_at(tick: int) -> float:
 	return yaws[clampi(tick, 0, yaws.size() - 1)]
+
+
+func grounded_at(tick: int) -> bool:
+	if grounded.is_empty():
+		return true
+	return grounded[clampi(tick, 0, grounded.size() - 1)] == 1
 
 
 func events_at(tick: int) -> Array[TimelineEvent]:

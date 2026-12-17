@@ -18,6 +18,8 @@ var _backdrop: TemporalWorld
 const BACKDROP_LOOP_TICKS := 1200
 ## What the back button / Esc does on the current screen.
 var _back_stack: Array[Callable] = []
+var _cinematic: Tween
+var _cinematic_tick := 0
 
 
 func _ready() -> void:
@@ -44,6 +46,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _cinematic and _cinematic.is_running() and event.is_pressed() and not event.is_echo():
+		_end_rewind_cinematic()  # any key or tap skips it; the press then works as normal
 	if event.is_action_pressed("pause"):
 		go_back()
 	elif world == null or _menu != null:
@@ -53,8 +57,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("rewind"):
 		world.rewind()
 	elif event.is_action_pressed("interact"):
-		if world.request_interact():
-			world.player.model.interact()
+		world.request_interact()  # the body reaches on the tick the pull is applied
 	elif event.is_action_pressed("reset_room"):
 		world.reset_room()
 	else:
@@ -188,6 +191,10 @@ func start_room(index: int) -> void:
 
 
 func _unload_room() -> void:
+	if _cinematic:
+		_cinematic.kill()
+		_cinematic = null
+		hud.cinematic(false)
 	if world:
 		remove_child(world)
 		world.queue_free()
@@ -210,11 +217,68 @@ func _on_recording_changed(recording: bool) -> void:
 
 
 func _on_rewound() -> void:
-	hud.rewind_effect()
 	Haptics.buzz(70)
-	camera.kick(8.0, 0.6)
 	camera.shake(0.05)
-	# The player re-forms at the start in violet; the floor flushes violet and settles.
+	if world.rewound_from > 20 and world.echo_manager.count() > 0:
+		_play_rewind_cinematic(world.rewound_from)
+		return
+	hud.rewind_effect()
+	camera.kick(8.0, 0.6)
+	_reform_player()
+
+
+## Rewind cinematic: the room freezes at tick 0 while every echo visibly runs back along its
+## recording to the start (legs and all, in reverse) under letterbox bars and a time code.
+## Then the player re-forms where they all meet. Only visual: the timeline is already reset
+## and stays frozen until the end, so no puzzle timing changes. Any input skips it.
+func _play_rewind_cinematic(from_tick: int) -> void:
+	var seconds := clampf(0.6 + from_tick / 60.0 * 0.06, 0.7, 1.6)
+	world.set_physics_process(false)
+	world.player.set_physics_process(false)
+	world.player.visible = false
+	hud.rewind_effect(seconds)
+	hud.cinematic(true)
+	hud.set_timecode(from_tick / 60.0)
+	camera.kick(10.0, seconds + 0.3)
+	var echoes := world.echo_manager.echoes()
+	camera.track(echoes[echoes.size() - 1])  # the take that just ended
+	for echo in echoes:
+		echo.show_tick(from_tick)
+	_cinematic_tick = from_tick
+	_cinematic = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	_cinematic.tween_method(_rewind_to, float(from_tick), 0.0, seconds) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_cinematic.tween_callback(_end_rewind_cinematic)
+
+
+## Steps every echo back one tick at a time (so its legs really walk the path backwards).
+func _rewind_to(value: float) -> void:
+	var target := int(round(value))
+	while _cinematic_tick > target:
+		_cinematic_tick -= 1
+		for echo in world.echo_manager.echoes():
+			echo.show_tick(maxi(_cinematic_tick, 1))
+	hud.set_timecode(value / 60.0)
+
+
+func _end_rewind_cinematic() -> void:
+	if _cinematic:
+		_cinematic.kill()
+		_cinematic = null
+	if world == null:
+		return
+	for echo in world.echo_manager.echoes():
+		echo.show_tick(0)  # back in step with the timeline at tick 0
+	world.set_physics_process(true)
+	world.player.set_physics_process(true)
+	world.player.visible = true
+	camera.track(world.player)
+	hud.cinematic(false)
+	_reform_player()
+
+
+## The player re-forms at the start in violet; the floor flushes violet and settles.
+func _reform_player() -> void:
 	world.player.model.pulse(Palette.VIOLET)
 	world.add_child(Effects.ring(Palette.VIOLET, 4.0, 0.6, world.player.position + Vector3.UP * 0.05))
 	world.add_child(Effects.burst(Palette.VIOLET, 24, 0.8, world.player.position + Vector3.UP * 0.9, 0.5))

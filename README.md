@@ -14,15 +14,17 @@ Android build, release blockers and device test checklist: [docs/ANDROID_RELEASE
 | ![Main menu](docs/screenshots/01-main-menu.jpg) | ![Gameplay](docs/screenshots/02-gameplay.jpg) |
 | Main menu: the player idles while its echoes pace their loops | Third-person view in the AETERNUM facility |
 | ![Recording](docs/screenshots/03-recording.jpg) | ![Rewind](docs/screenshots/04-rewind.jpg) |
-| Recording starts: an energy ring at your feet, the floor lights blue | Rewind: violet time-swirl, the echo materialises |
+| Recording starts: an energy ring at your feet, the floor lights blue | Rewind cinematic: the take runs backwards to the start, with time code |
 | ![Three echoes](docs/screenshots/05-three-echoes.jpg) | ![Plate and door](docs/screenshots/06-plate-and-door.jpg) |
 | Three real recorded echoes, each with its path on the floor | An echo holds the lit plate (its path dotted behind it); the door is open |
 | ![Moving platform](docs/screenshots/07-moving-platform.jpg) | ![Room clear](docs/screenshots/08-room-clear.jpg) |
 | Riding the lift (lit while moving, path guide beside it) | Room clear: stats and the recovered memory fragment |
 | ![Settings](docs/screenshots/09-settings.jpg) | ![Mobile](docs/screenshots/10-mobile.jpg) |
 | Settings: volume, sensitivity, shake, vibration, graphics | Phone layout with touch controls |
-| ![Character](docs/screenshots/11-character.jpg) | ![Room 8](docs/screenshots/room-8-awakening.jpg) |
-| The player beside its echo from a moment ago | Room 8: bridge, lift and timed gate |
+| ![Character](docs/screenshots/11-character.jpg) | ![Stride](docs/screenshots/12-stride.jpg) |
+| The player beside its echo from a moment ago | Walking: planted foot flat on the floor, heel lifting behind |
+| ![Room 8](docs/screenshots/room-8-awakening.jpg) | |
+| Room 8: bridge, lift and timed gate | |
 
 All captured from the running game by `tests/screenshot_rooms.gd` (real recordings and rewinds, nothing staged; the title card and hint text are hidden in the showcase shots).
 
@@ -68,7 +70,7 @@ Open the folder in Godot 4.8 and press F5. Running from the editor unlocks every
 godot --headless --path . --script res://tests/run_tests.gd
 ```
 
-38 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
+40 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
 
 Showcase screenshots and every room (needs a window): `godot --path . --script res://tests/screenshot_rooms.gd -- <folder>`
 
@@ -79,6 +81,14 @@ Showcase screenshots and every room (needs a window): `godot --path . --script r
 ## Status
 
 Chapter 1 playable end to end on PC. Not yet tested on a real Android phone.
+
+Gameplay animation pass (2026-12-17):
+- Walking: the gait cycle advances with distance walked, and each foot is placed by two-bone IK. A planted foot stays where it touched down (forward, sideways while turning, and with a hip twist when the body turns) while the swinging foot arcs to the next spot. Heels lift and the foot rolls over the toe; the hips drop when the feet are apart.
+- Proportions: smaller helmet, neck, pelvis, slimmer shoulders, ankles with separate boots and soles.
+- Transitions: walk/run blend by speed, the upper body leans into turns and when speeding up, landing crouch keeps the feet planted, feet shuffle back under the body when you stop.
+- Echo sync: the animation is deterministic and restarts with the timeline, the take records whether you were on the ground each tick, and the lever reach plays on the tick the pull is applied. Echoes now match the original pose tick for tick (tested in every room).
+- Rewind cinematic: the room freezes at the start, letterbox bars and a counting-down time code appear, and every echo visibly runs backwards along its path to the start; then you re-form. Any key or tap skips it; puzzle timing is untouched.
+- Tests: every room's playthrough now checks echo pose sync on every tick and that walking feet stay on the floor without sliding. Measured: echo pose difference at most 0.00004; planted-foot slide 3-6% of distance walked in straight lines and gentle curves (25-50% during sharp on-the-spot pivots, which aren't foot-locked); feet within 2 cm of the floor.
 
 Master visual and animation upgrade (2026-12-17):
 - Character: a jointed procedural rig (hips, knees, elbows, torso, head) with idle breathing, walk-to-run blend, takeoff stretch, air tuck, landing crouch, footstep sounds, and an arm reach when you use a lever. The suit glows blue while recording.

@@ -34,6 +34,9 @@ var _flash_tween: Tween
 var _shown_echoes := -1
 var _echo_count: Label
 var _objective: Label
+var _bars: Array[ColorRect] = []
+var _timecode: Label
+var _bars_tween: Tween
 
 
 func _ready() -> void:
@@ -53,6 +56,25 @@ func _ready() -> void:
 	_rewind_fx.visible = false
 	add_child(_rewind_fx)
 	move_child(_rewind_fx, 0)  # under the HUD text, over the 3D view
+
+	# Letterbox bars and a time code for the rewind cinematic.
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color(0.0, 0.0, 0.02, 0.92)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.anchor_right = 1.0
+		bar.anchor_top = 0.0 if top else 1.0
+		bar.anchor_bottom = 0.0 if top else 1.0
+		bar.visible = false
+		add_child(bar)
+		_bars.append(bar)
+	_timecode = UIKit.label("", 30, Palette.VIOLET.lightened(0.35))
+	_timecode.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_timecode.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_timecode.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_timecode.position.y -= 18
+	_timecode.visible = false
+	add_child(_timecode)
 
 	_flash = ColorRect.new()
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -231,16 +253,52 @@ func flash(color := Palette.ECHO_BLUE, alpha := 0.35, seconds := 0.35) -> void:
 
 
 ## The signature rewind: the screen tears and washes blue for half a second, then settles.
-func rewind_effect() -> void:
+## hold = seconds the distortion stays strong (the rewind cinematic) before it clears.
+func rewind_effect(hold := 0.0) -> void:
 	flash(Palette.WHITE, 0.25, 0.25)
 	if _rewind_tween:
 		_rewind_tween.kill()
 	var fx := _rewind_fx.material as ShaderMaterial
 	_rewind_fx.visible = true
 	_rewind_tween = create_tween()
-	_rewind_tween.tween_method(func(v: float) -> void: fx.set_shader_parameter("amount", v), 1.0, 0.0, 0.6) \
+	if hold > 0.0:
+		_rewind_tween.tween_method(func(v: float) -> void: fx.set_shader_parameter("amount", v), 1.0, 0.55, hold)
+	_rewind_tween.tween_method(func(v: float) -> void: fx.set_shader_parameter("amount", v), 0.55 if hold > 0.0 else 1.0, 0.0, 0.6) \
 			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	_rewind_tween.tween_callback(func() -> void: _rewind_fx.visible = false)
+
+
+## Cinematic framing: letterbox bars slide in (on) or out (off), with the time code.
+func cinematic(on: bool) -> void:
+	if _bars_tween:
+		_bars_tween.kill()
+	var height := get_viewport().get_visible_rect().size.y * 0.1
+	_bars_tween = create_tween().set_parallel()
+	for i in _bars.size():
+		var bar := _bars[i]
+		bar.visible = true
+		var direction := -1.0 if i == 0 else 1.0
+		# Top bar grows down from the top edge, bottom bar up from the bottom edge.
+		var shown_top := 0.0 if i == 0 else -height
+		var shown_bottom := height if i == 0 else 0.0
+		if on:
+			bar.offset_top = shown_top + direction * height
+			bar.offset_bottom = shown_bottom + direction * height
+		_bars_tween.tween_property(bar, "offset_top", shown_top if on else shown_top + direction * height, 0.25) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_bars_tween.tween_property(bar, "offset_bottom", shown_bottom if on else shown_bottom + direction * height, 0.25) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_timecode.visible = on
+	_root.visible = not on  # the cinematic is clean: no HUD text over it
+	if not on:
+		_bars_tween.chain().tween_callback(func() -> void:
+			for bar in _bars:
+				bar.visible = false)
+
+
+## Time code shown while the timeline plays backwards.
+func set_timecode(seconds: float) -> void:
+	_timecode.text = "<<  REWIND  %02d:%05.2f" % [int(seconds) / 60, fmod(seconds, 60.0)]
 
 
 ## A take starts: orange flash and the REC label pops in.

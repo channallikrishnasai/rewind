@@ -461,9 +461,18 @@ func _wait_until(condition: Callable, max_frames := 900) -> bool:
 
 func _play_room(index: int) -> TemporalWorld:
 	var room := Awakening.build_room(index)
+	_watch(room)
 	_world.add_child(room)
 	await _wait_physics(10)
 	return room
+
+
+func _watch(room: TemporalWorld) -> AnimationWatch:
+	var watch := AnimationWatch.new()
+	watch.name = "AnimationWatch"
+	watch.world = room
+	room.add_child(watch)
+	return watch
 
 
 func _finish(room: TemporalWorld, exit: Vector2, echoes: int) -> String:
@@ -472,7 +481,114 @@ func _finish(room: TemporalWorld, exit: Vector2, echoes: int) -> String:
 	await _wait_physics(2)
 	if room.state != TemporalWorld.State.COMPLETE:
 		return "reached the exit but the room did not complete"
-	return "" if room.echo_manager.count() == echoes else "used %d echoes, expected %d" % [room.echo_manager.count(), echoes]
+	if room.echo_manager.count() != echoes:
+		return "used %d echoes, expected %d" % [room.echo_manager.count(), echoes]
+	var watch := room.get_node("AnimationWatch") as AnimationWatch
+	print("      ", room.name, ": ", watch.summary())
+	if echoes > 0 and watch.compared < 60:
+		return "echo poses were compared on only %d ticks" % watch.compared
+	return watch.problems()
+
+
+## Watches a room's bodies on every tick, after everything has moved:
+##  - each echo's pose must equal the pose the player had on the same tick of that take;
+##  - while walking steadily, the lowest boot sole must touch the floor, and a planted foot
+##    must not slide (measured against how far the body moved).
+class AnimationWatch extends Node:
+	const SYNC_TOLERANCE := 0.002  ## radians / metres
+	var world: TemporalWorld
+	var compared := 0
+	var worst_sync := 0.0
+	var worst_sync_tick := -1
+	var steady_ticks := 0
+	var worst_float := 0.0
+	var slip := 0.0  ## planted-foot slide while walking straight or curving gently
+	var travel := 0.0
+	var pivot_slip := 0.0  ## the same during sharp pivots (body turning faster than 1.5 rad/s)
+	var pivot_travel := 0.0
+	var _last_yaw := 0.0
+	var _takes := {}  # TimelineData -> Array of poses, index = tick
+	var _current: Array[PackedFloat32Array] = []
+	var _last_soles: Array[Vector3] = []
+	var _last_body := Vector3.ZERO
+	var _floor_ticks := 0
+
+	func _ready() -> void:
+		process_physics_priority = 200  # after the room, the player and the take recorder
+		# Signals, not polling: a test may rewind and start the next take in the same frame.
+		world.recording_changed.connect(func(on: bool) -> void:
+			if on:
+				_current = [PackedFloat32Array()])  # tick 0: both start from reset(), not compared
+		world.rewound.connect(func() -> void:
+			for echo in world.echo_manager.echoes():
+				if not _takes.has(echo.data):
+					_takes[echo.data] = _current)
+
+	func _physics_process(_delta: float) -> void:
+		if world.state == TemporalWorld.State.COMPLETE:
+			return
+		var recording := world.state == TemporalWorld.State.RECORDING
+		if recording and world.tick == _current.size():
+			_current.append(world.player.model.pose())
+		for echo in world.echo_manager.echoes():
+			var poses: Array = _takes.get(echo.data, [])
+			var t := world.tick
+			if t < 1 or t >= poses.size() or t >= echo.data.frame_count():
+				continue
+			var mine: PackedFloat32Array = echo._model.pose()
+			var theirs: PackedFloat32Array = poses[t]
+			for i in mine.size():
+				var difference := absf(mine[i] - theirs[i])
+				if difference > worst_sync:
+					worst_sync = difference
+					worst_sync_tick = t
+			compared += 1
+		_check_feet()
+
+	func _check_feet() -> void:
+		var player := world.player
+		var model := player.model
+		var body := player.global_position
+		var soles := model.sole_points()
+		var speed := Vector2(player.velocity.x, player.velocity.z).length()
+		_floor_ticks = _floor_ticks + 1 if player.is_on_floor() else 0
+		var steady := _floor_ticks > 20 and speed > 1.5 and model._land < 0.01 and model._move > 0.25
+		if steady and _last_soles.size() == soles.size():
+			steady_ticks += 1
+			var lowest := 0
+			for i in soles.size():
+				if soles[i].y < soles[lowest].y:
+					lowest = i
+			worst_float = maxf(worst_float, absf(soles[lowest].y - body.y))
+			var moved := Vector2(body.x - _last_body.x, body.z - _last_body.z).length()
+			var foot := soles[lowest] - _last_soles[lowest]
+			var turn := absf(wrapf(player.rotation.y - _last_yaw, -PI, PI)) * 60.0
+			if soles[lowest].y - body.y < 0.01 and _last_soles[lowest].y - _last_body.y < 0.01:  # planted on both ticks
+				if turn < 1.5:
+					slip += Vector2(foot.x, foot.z).length()
+					travel += moved
+				else:
+					pivot_slip += Vector2(foot.x, foot.z).length()
+					pivot_travel += moved
+		_last_yaw = player.rotation.y
+		_last_soles = soles
+		_last_body = body
+
+	func problems() -> String:
+		if worst_sync > SYNC_TOLERANCE:
+			return "echo pose drifted from its take by %.4f on tick %d" % [worst_sync, worst_sync_tick]
+		if worst_float > 0.03:
+			return "walking foot was %.3f m off the floor" % worst_float
+		if travel > 1.0 and slip / travel > 0.08:
+			return "planted feet slid %.1f%% of the distance walked" % (100.0 * slip / travel)
+		if pivot_travel > 0.5 and pivot_slip / pivot_travel > 0.5:
+			return "planted feet slid %.0f%% during sharp turns" % (100.0 * pivot_slip / pivot_travel)
+		return ""
+
+	func summary() -> String:
+		return "straight %.1f%% of %.1f m, pivots %.0f%% of %.1f m, worst float %.3f m, sync %.5f over %d ticks" % [
+			100.0 * slip / maxf(travel, 0.001), travel, 100.0 * pivot_slip / maxf(pivot_travel, 0.001), pivot_travel,
+			worst_float, worst_sync, compared]
 
 
 func test_playthrough_room2_first_echo() -> String:
@@ -779,3 +895,54 @@ func test_camera_sits_at_arm_length() -> String:
 	var distance := camera.global_position.distance_to(rig.global_position)
 	rig.queue_free()
 	return "" if distance > 5.0 else "camera is %.2f m from the rig; the arm should hold it at its length" % distance
+
+
+func test_feet_stay_planted_while_walking_and_turning() -> String:
+	var world: TemporalWorld = await _make_room(func(_b: RoomBuilder) -> void: pass)
+	var watch := _watch(world)
+	Input.action_press("move_forward", 0.5)  # walk
+	await _wait_physics(90)
+	Input.action_press("move_forward", 1.0)  # run
+	await _wait_physics(90)
+	Input.action_press("move_right")  # curve
+	await _wait_physics(60)
+	_release_all_actions()
+	await _wait_physics(30)
+	if watch.steady_ticks < 150:
+		return "only %d ticks of steady walking were checked" % watch.steady_ticks
+	var points := world.player.model.sole_points()
+	for foot in 2:
+		var low := minf(points[foot * 2].y, points[foot * 2 + 1].y) - world.player.global_position.y
+		if absf(low) > 0.03:
+			return "after stopping a foot is %.3f m off the floor" % low
+	print("      ", watch.summary())
+	return watch.problems()
+
+
+func test_echo_pose_matches_take_tick_for_tick() -> String:
+	var world: TemporalWorld = await _make_room(func(b: RoomBuilder) -> void:
+		b.lever(&"lever", 0, -4))
+	var watch := _watch(world)
+	world.start_recording()
+	Input.action_press("move_forward")
+	await _wait_physics(40)
+	Input.action_press("jump")
+	await _wait_physics(2)
+	Input.action_release("jump")
+	await _wait_physics(10)
+	Input.action_release("move_forward")
+	await _walk_to(world, Vector2(0.3, -3.2))
+	await _wait_physics(10)
+	world.request_interact()
+	await _wait_physics(30)
+	Input.action_press("move_left")
+	await _wait_physics(40)
+	_release_all_actions()
+	await _wait_physics(20)
+	world.rewind()
+	var echo: EchoController = world.echo_manager.echoes()[0]
+	await _wait_until(func() -> bool: return world.tick >= echo.data.frame_count())
+	if watch.compared < 150:
+		return "compared only %d ticks" % watch.compared
+	print("      ", watch.summary())
+	return watch.problems()

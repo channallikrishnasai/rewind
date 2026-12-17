@@ -46,10 +46,10 @@ func clear() -> void:
 func show_tick(tick: int) -> Array[TimelineEvent]:
 	var events: Array[TimelineEvent] = []
 	for echo in _echoes:
-		echo.show_tick(tick)
 		var echo_events := echo.data.events_at(tick)
 		if not echo_events.is_empty():
 			echo.play_interact()  # the body animates the pull it recorded, on the same tick
+		echo.show_tick(tick)
 		events.append_array(echo_events)
 	return events
 
