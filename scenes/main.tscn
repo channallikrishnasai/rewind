@@ -1,8 +1,104 @@
-[gd_scene format=3]
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/camera/game_camera.gd" id="2_camera"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="3_hud"]
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 1
+background_color = Color(0.02, 0.03, 0.08, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.45, 0.5, 0.7, 1)
+ambient_light_energy = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.08, 0.12, 0.25, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_floor"]
+material = SubResource("Mat_floor")
+size = Vector3(20, 1, 20)
+
+[sub_resource type="BoxShape3D" id="Shape_floor"]
+size = Vector3(20, 1, 20)
+
+[sub_resource type="StandardMaterial3D" id="Mat_block"]
+albedo_color = Color(0.1, 0.85, 0.95, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_step"]
+material = SubResource("Mat_block")
+size = Vector3(2, 1, 2)
+
+[sub_resource type="BoxShape3D" id="Shape_step"]
+size = Vector3(2, 1, 2)
+
+[sub_resource type="BoxMesh" id="Mesh_tall"]
+material = SubResource("Mat_block")
+size = Vector3(2, 2, 2)
+
+[sub_resource type="BoxShape3D" id="Shape_tall"]
+size = Vector3(2, 2, 2)
 
 [node name="Main" type="Node3D"]
 
-[node name="Label" type="Label" parent="."]
-offset_left = 24.0
-offset_top = 24.0
-text = "REWIND — Milestone 0"
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 10, 0)
+
+[node name="Floor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("Mesh_floor")
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("Shape_floor")
+
+[node name="Step" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.5, -2)
+
+[node name="Mesh" type="MeshInstance3D" parent="Step"]
+mesh = SubResource("Mesh_step")
+
+[node name="Shape" type="CollisionShape3D" parent="Step"]
+shape = SubResource("Shape_step")
+
+[node name="Tall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1, -4)
+
+[node name="Mesh" type="MeshInstance3D" parent="Tall"]
+mesh = SubResource("Mesh_tall")
+
+[node name="Shape" type="CollisionShape3D" parent="Tall"]
+shape = SubResource("Shape_tall")
+
+[node name="Pillar" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1, -3)
+
+[node name="Mesh" type="MeshInstance3D" parent="Pillar"]
+mesh = SubResource("Mesh_tall")
+
+[node name="Shape" type="CollisionShape3D" parent="Pillar"]
+shape = SubResource("Shape_tall")
+
+[node name="Player" parent="." node_paths=PackedStringArray("camera_rig") instance=ExtResource("1_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 3)
+camera_rig = NodePath("../CameraRig")
+
+[node name="CameraRig" type="Node3D" parent="." node_paths=PackedStringArray("target")]
+script = ExtResource("2_camera")
+target = NodePath("../Player")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+current = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Label" type="Label" parent="HUD" node_paths=PackedStringArray("camera")]
+offset_left = 16.0
+offset_top = 16.0
+script = ExtResource("3_hud")
+camera = NodePath("../../CameraRig")

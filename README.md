@@ -27,7 +27,9 @@ Exits 0 when all tests pass.
 | Interact | E |
 | Record | R |
 | Rewind | Q |
+| Switch camera (Fixed / Orbit) | C |
+| Look around (Orbit camera) | Hold right mouse + drag |
 
 ## Status
 
-Milestone 0 (foundation) done. Next: Milestone 1, player movement.
+Milestone 1 (player + camera) done: walk, jump, Fixed camera by default, Orbit camera as an option (saved between runs). Next: Milestone 2, the echo system.
