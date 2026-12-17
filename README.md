@@ -7,6 +7,19 @@ Mobile-first 3D time-manipulation puzzle game made with Godot 4.8. Record an att
 Planning and feasibility assessment: [docs/PLANNING.md](docs/PLANNING.md)
 Android build, release blockers and device test checklist: [docs/ANDROID_RELEASE.md](docs/ANDROID_RELEASE.md)
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Main menu](docs/screenshots/main-menu.jpg) | ![Character](docs/screenshots/character.jpg) |
+| Main menu over a live room | The player and an echo up close |
+| ![Echo and trail](docs/screenshots/echo-and-trail.jpg) | ![Rewind effect](docs/screenshots/rewind-effect.jpg) |
+| An echo holds the plate; its path is dotted on the floor | The rewind effect |
+| ![Room intro](docs/screenshots/room-intro.jpg) | ![Room 8](docs/screenshots/room-8-awakening.jpg) |
+| Room title card | Room 8: bridge, lift and timed gate |
+| ![Touch controls](docs/screenshots/touch-controls.jpg) | ![Room clear](docs/screenshots/room-clear.jpg) |
+| Phone controls | Room clear |
+
 ## What's in it
 
 - **Chapter 1, "Awakening"**: 8 rooms: Wake, First Echo, Two Plates, Timing, Ascent, Chain, Three Selves, Awakening.
@@ -60,6 +73,14 @@ Screenshots of every room (needs a window): `godot --path . --script res://tests
 ## Status
 
 Chapter 1 playable end to end on PC. Not yet tested on a real Android phone.
+
+Game experience pass (2026-12-17):
+- Each echo's whole path is dotted on the floor (brighter dots where it pulls a lever), so you can plan around your past selves.
+- Room title card when a room starts.
+- Room clear: white flash, sparks, the camera eases in.
+- Levers: metal body, glowing knob and edge, animated throw with sparks.
+- Phone vibration on record, rewind and room clear (Settings > Vibration; Android preset asks for the VIBRATE permission).
+- Brighter facility walls for the top-down camera.
 
 Visual upgrade, first pass (2026-12-17):
 - Character: an exo-suit figure (white armour, cyan visor, glowing time-ring on the back) with a walk cycle; echoes use the same figure as blue holograms, walk the way you did, and carry a soft blue light.

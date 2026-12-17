@@ -104,6 +104,8 @@ static func settings(game: Game) -> Control:
 			func(index: int) -> void:
 				Settings.set_value("touch", touch_modes[index])
 				game.apply_settings()))
+	column.add_child(_cycle_button("Vibration", ["On", "Off"], 1 if Settings.get_value("vibration", "on") == "off" else 0,
+			func(index: int) -> void: Settings.set_value("vibration", "off" if index == 1 else "on")))
 	column.add_child(UIKit.label("Quality Low = no glow or shadows, lower resolution, 30 FPS cap.", 16, Palette.DIM))
 	column.add_child(UIKit.button("Back", func() -> void: game.go_back()))
 	return parts[0]

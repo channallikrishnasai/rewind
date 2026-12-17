@@ -163,13 +163,14 @@ func start_room(index: int) -> void:
 	world.message.connect(hud.toast)
 	world.recording_changed.connect(_on_recording_changed)
 	world.world_reset.connect(camera.snap)
-	world.rewound.connect(hud.rewind_effect)
+	world.rewound.connect(_on_rewound)
 	camera.fixed_yaw_degrees = world.camera_yaw_degrees
 	camera.follow(world.player)
 	camera.frame_room(world.view_center, world.view_length)
 	world.player.camera_rig = camera
 	var touch_on := _touch_enabled()
 	hud.show_room(world, Awakening.ROOMS[index], touch_on)
+	hud.intro(index + 1, Awakening.ROOMS[index].title)
 	hud.visible = true
 	touch.visible = touch_on
 
@@ -187,11 +188,25 @@ func _on_recording_changed(recording: bool) -> void:
 	hud.set_recording(recording)
 	if recording:
 		hud.record_start()
+		Haptics.buzz(40)
+
+
+func _on_rewound() -> void:
+	hud.rewind_effect()
+	Haptics.buzz(70)
 
 
 func _on_room_completed(echoes_used: int, shard: bool) -> void:
 	Progress.record_clear(room_index, echoes_used, shard)
 	var finished := world
+	# Celebrate: white flash, sparks from the player, camera eases in, a long buzz.
+	hud.flash(Palette.WHITE, 0.5, 0.9)
+	var at := world.player.position + Vector3.UP * 0.9
+	world.add_child(Effects.burst(Palette.WHITE, 50, 1.2, at, 0.4))
+	world.add_child(Effects.burst(Palette.CYAN, 40, 1.4, at, 0.6))
+	create_tween().tween_property(camera, "fixed_distance", camera.fixed_distance * 0.8, 0.9) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	Haptics.buzz(180)
 	await get_tree().create_timer(0.9).timeout
 	if world == finished and _menu == null:
 		touch.visible = false

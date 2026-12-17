@@ -15,6 +15,8 @@ var _root: Control
 var _info := {}
 var _rewind_fx: ColorRect
 var _rewind_tween: Tween
+var _intro: VBoxContainer
+var _intro_tween: Tween
 var _title: Label
 var _hint: Label
 var _echo_dots: HBoxContainer
@@ -144,6 +146,17 @@ func _ready() -> void:
 	_keys.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_keys.offset_top = -34
 	root.add_child(_keys)
+	_intro = VBoxContainer.new()
+	_intro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_intro.alignment = BoxContainer.ALIGNMENT_CENTER
+	_intro.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro.add_child(UIKit.label("", 22, Palette.ECHO_BLUE))
+	var big := UIKit.label("", 64, Palette.WHITE)
+	big.add_theme_constant_override("outline_size", 8)
+	big.add_theme_color_override("font_outline_color", Color(Palette.CYAN, 0.3))
+	_intro.add_child(big)
+	_intro.modulate.a = 0.0
+	root.add_child(_intro)
 	_fps.visible = OS.is_debug_build()
 	get_viewport().size_changed.connect(_fit_safe_area)
 	_fit_safe_area()
@@ -165,6 +178,19 @@ func show_room(new_world: TemporalWorld, info: Dictionary, touch: bool) -> void:
 	set_touch(touch)
 	_shown_echoes = -1
 	set_recording(false)
+
+
+## Big room title that fades in and out when a room starts.
+func intro(number: int, title: String) -> void:
+	(_intro.get_child(0) as Label).text = "ROOM %d" % number
+	(_intro.get_child(1) as Label).text = title.to_upper()
+	if _intro_tween:
+		_intro_tween.kill()
+	_intro.modulate.a = 0.0
+	_intro_tween = create_tween()
+	_intro_tween.tween_property(_intro, "modulate:a", 1.0, 0.35)
+	_intro_tween.tween_interval(1.2)
+	_intro_tween.tween_property(_intro, "modulate:a", 0.0, 0.6)
 
 
 ## Name keyboard keys or on-screen buttons in the hint and prompts.

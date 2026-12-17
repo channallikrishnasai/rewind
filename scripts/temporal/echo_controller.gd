@@ -27,6 +27,47 @@ func _ready() -> void:
 	light.omni_range = 2.2
 	light.position.y = 1.1
 	add_child(light)
+	_build_trail()
+
+
+## Faint dots on the floor along the echo's whole path, brighter where it pulls a lever,
+## so you can plan around what your past selves will do.
+func _build_trail() -> void:
+	if data == null or data.frame_count() < 2:
+		return
+	var marks: Array[Vector3] = []
+	var colors: Array[Color] = []
+	var last := Vector3.INF
+	for t in data.frame_count():
+		var p := data.position_at(t)
+		if p.distance_to(last) >= 0.45:
+			marks.append(p)
+			colors.append(Color(Palette.ECHO_BLUE.lightened(0.2), 0.9))
+			last = p
+	for event in data.events:
+		marks.append(data.position_at(event.tick))
+		colors.append(Color(Palette.CYAN, 1.0))
+	var dot := QuadMesh.new()
+	dot.size = Vector2(0.24, 0.24)
+	dot.orientation = PlaneMesh.FACE_Y
+	var material := Effects.spark_material(Color.WHITE).duplicate() as StandardMaterial3D
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	dot.material = material
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = dot
+	multimesh.instance_count = marks.size()
+	for i in marks.size():
+		var size := 2.2 if colors[i].a >= 1.0 else 1.0
+		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), marks[i] + Vector3.UP * 0.07))
+		multimesh.set_instance_color(i, colors[i])
+	var trail := MultiMeshInstance3D.new()
+	trail.multimesh = multimesh
+	trail.top_level = true  # stays on the floor while the echo walks
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(trail)
+	trail.global_transform = Transform3D.IDENTITY
 
 
 func _hologram(tint: Color, strength: float) -> ShaderMaterial:

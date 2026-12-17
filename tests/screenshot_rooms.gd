@@ -29,8 +29,11 @@ func _initialize() -> void:
 	# Rewind effect mid-way, with the new echo materialising.
 	game.world.start_recording()
 	await _frames(10)
-	game.world.player.global_position = Vector3(-3, 0.05, 3)
-	await _frames(30)
+	var from := game.world.player.global_position
+	for f in 60:  # walk (not teleport) so the echo's floor trail shows its path
+		game.world.player.global_position = from.lerp(Vector3(-3, 0.05, 3), f / 59.0)
+		await physics_frame
+	await _frames(20)
 	game.world.rewind()
 	await _frames(8)
 	await _save(out.path_join("04_rewind_fx.png"))
@@ -44,6 +47,10 @@ func _initialize() -> void:
 	await _save(out.path_join("06_close.png"))
 	game.camera.orbit_distance = 5.0
 	game.camera.set_mode(GameCamera.Mode.FIXED)
+	game.world.player.global_position = Vector3(0, 0.05, -6.5)  # step into the exit
+	await _frames(25)
+	await _save(out.path_join("07_clear.png"))
+	await _frames(60)
 	game._show(Menus.complete(game, 1, 1, true), game.show_rooms)
 	await _frames(5)
 	await _save(out.path_join("03_complete.png"))

@@ -53,6 +53,7 @@ Test on at least: one low-end phone (2-3 GB RAM, Mali/Adreno 5xx class), one rec
 **Game**
 - [ ] Play rooms 1-8 start to finish.
 - [ ] Rewind effect plays; new echo materialises; echoes stay exactly on lifts.
+- [ ] Vibration on record, rewind and room clear; Settings > Vibration Off stops it.
 - [ ] Progress survives closing and reopening the app (Rooms screen shows cleared rooms).
 - [ ] Leaving the app (home button) and coming back resumes without a crash.
 

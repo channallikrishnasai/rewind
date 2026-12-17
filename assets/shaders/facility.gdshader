@@ -3,7 +3,7 @@
 // size tiles cleanly with no UVs or textures.
 shader_type spatial;
 
-uniform vec3 base_color : source_color = vec3(0.11, 0.15, 0.28);
+uniform vec3 base_color : source_color = vec3(0.15, 0.2, 0.36);
 uniform vec3 trim_color : source_color = vec3(0.25, 0.55, 1.0);
 uniform float trim_strength = 1.6;
 uniform float trim_height = 0.35;
