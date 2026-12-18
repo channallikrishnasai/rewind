@@ -21,6 +21,9 @@ const BACKDROP_LOOP_TICKS := 1200
 var _back_stack: Array[Callable] = []
 var _cinematic: Tween
 var _cinematic_tick := 0
+var _base_scale := 1.0  ## render_scale() for this screen and quality; adaptive_scale() drops below it
+var _gpu_ms_sum := 0.0
+var _gpu_frames := 0
 
 
 func _ready() -> void:
@@ -29,6 +32,8 @@ func _ready() -> void:
 	add_child(play_games)
 	if OS.is_debug_build() and OS.has_feature("mobile"):
 		add_child(PerfLog.new())
+	if OS.has_feature("mobile"):
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	_build_lighting()
 	camera = GameCamera.create()
 	camera.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -366,6 +371,8 @@ func _hide_backdrop() -> void:
 
 
 func _process(delta: float) -> void:
+	if OS.has_feature("mobile"):
+		_adapt_resolution()
 	if _backdrop and not get_tree().paused:
 		camera.fixed_yaw_degrees += delta * 5.0
 		if _backdrop.tick >= BACKDROP_LOOP_TICKS:
@@ -380,7 +387,8 @@ func apply_settings() -> void:
 	_environment.fog_enabled = not low
 	_sun.shadow_enabled = not low
 	var window := DisplayServer.window_get_size()
-	get_viewport().scaling_3d_scale = render_scale(window.x * window.y, OS.has_feature("mobile"), low)
+	_base_scale = render_scale(window.x * window.y, OS.has_feature("mobile"), low)
+	get_viewport().scaling_3d_scale = _base_scale
 	Engine.max_fps = 30 if low else 60
 	if world:
 		touch.visible = _touch_enabled()
@@ -397,6 +405,29 @@ static func render_scale(screen_pixels: int, mobile: bool, low: bool) -> float:
 	if mobile and screen_pixels > 0:
 		scale = clampf(sqrt(0.8e6 / screen_pixels), 0.5, 1.0)
 	return maxf(scale * (0.75 if low else 1.0), 0.4)
+
+
+## Once a second on phones: average GPU time decides whether the 3D view drops a resolution step
+## (busy rooms, three echoes, a hot throttled phone) or climbs back towards _base_scale.
+func _adapt_resolution() -> void:
+	_gpu_ms_sum += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	_gpu_frames += 1
+	if _gpu_frames < 30:
+		return
+	var viewport := get_viewport()
+	viewport.scaling_3d_scale = adaptive_scale(viewport.scaling_3d_scale, _base_scale, _gpu_ms_sum / _gpu_frames)
+	_gpu_ms_sum = 0.0
+	_gpu_frames = 0
+
+
+## 30 FPS needs the GPU under 33 ms a frame. Above 30 ms: one step down (0.81x the pixels), never
+## below 70% of the base. Under 21 ms: one step back up. The gap stops it flipping every second.
+static func adaptive_scale(current: float, base: float, gpu_ms: float) -> float:
+	if gpu_ms > 30.0:
+		return maxf(current * 0.9, base * 0.7)
+	if gpu_ms < 21.0:
+		return minf(current / 0.9, base)
+	return current
 
 
 ## With touch controls (a phone) the whole-room view leaves the character ~70 px tall on a 6"

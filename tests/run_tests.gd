@@ -1131,6 +1131,23 @@ func test_game_pauses_when_app_is_backgrounded() -> String:
 	return "" if was_paused else "the room kept running after the app was backgrounded"
 
 
+func test_adaptive_scale_steps_down_and_back() -> String:
+	var base := 0.6
+	var down := Game.adaptive_scale(base, base, 34.0)
+	if not is_equal_approx(down, 0.54):
+		return "34 ms GPU should drop one step, got %s" % down
+	var s := base
+	for i in 10:
+		s = Game.adaptive_scale(s, base, 40.0)
+	if not is_equal_approx(s, base * 0.7):
+		return "floor should be 70%% of base, got %s" % s
+	if Game.adaptive_scale(down, base, 25.0) != down:
+		return "inside the 21-30 ms band the scale must hold"
+	if not is_equal_approx(Game.adaptive_scale(down, base, 15.0), base) or Game.adaptive_scale(base, base, 10.0) != base:
+		return "a light frame climbs back up but never above base"
+	return ""
+
+
 func test_render_scale_keeps_phones_under_a_megapixel() -> String:
 	var phone := Game.render_scale(2408 * 1080, true, false)
 	if absf(phone - 0.56) > 0.02:
