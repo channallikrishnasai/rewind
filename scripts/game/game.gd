@@ -373,11 +373,22 @@ func apply_settings() -> void:
 	_environment.glow_enabled = not low
 	_environment.fog_enabled = not low
 	_sun.shadow_enabled = not low
-	get_viewport().scaling_3d_scale = 0.75 if low else 1.0
+	var window := DisplayServer.window_get_size()
+	get_viewport().scaling_3d_scale = render_scale(window.x * window.y, OS.has_feature("mobile"), low)
 	Engine.max_fps = 30 if low else 60
 	if world:
 		touch.visible = _touch_enabled()
 		hud.set_touch(touch.visible)
+
+
+## 3D resolution scale. Phone GPU time grows with pixel count (Galaxy A23, 2408x1080: ~50 ms a
+## frame at full size, ~25 ms at 0.6), so phones render the 3D view at about 1 million pixels.
+## Menus, HUD and text stay at full resolution. Low goes 25% further.
+static func render_scale(screen_pixels: int, mobile: bool, low: bool) -> float:
+	var scale := 1.0
+	if mobile and screen_pixels > 0:
+		scale = clampf(sqrt(1.0e6 / screen_pixels), 0.5, 1.0)
+	return maxf(scale * (0.75 if low else 1.0), 0.4)
 
 
 func _touch_enabled() -> bool:
