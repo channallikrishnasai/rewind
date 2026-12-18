@@ -14,7 +14,7 @@ var data: TimelineData
 ## Body and bright parts (visor, ring) share the effect settings; kept in step together.
 var _materials: Array[ShaderMaterial] = []
 var _model: CharacterModel
-var _light: OmniLight3D
+var _glow: StandardMaterial3D  ## the soft blue pool on the floor under the echo
 var _reveal := 1.0
 var _last_position := Vector3.ZERO
 
@@ -25,16 +25,45 @@ func _ready() -> void:
 	_model = CharacterModel.build(body, body, bright)
 	_model.scale = Vector3.ONE * 1.1
 	add_child(_model)
-	_light = OmniLight3D.new()
-	_light.light_color = Palette.ECHO_BLUE
-	_light.light_energy = 0.7
-	_light.omni_range = 2.2
-	_light.position.y = 1.1
-	add_child(_light)
+	_no_shadows(_model)  # see-through light casts no shadow; also halves the echo's draw calls
+	add_child(_glow_pool())
 	var motes := Effects.motes(Palette.ECHO_BLUE.lightened(0.3), 8, Vector3(0.35, 0.8, 0.35), 0.25, 0.05)
 	motes.position.y = 0.9
 	add_child(motes)
 	_build_trail()
+
+
+## A glowing disc on the floor instead of a real light: a moving light makes a phone's GPU
+## relight every floor and wall pixel it reaches (three echoes cost ~16 ms on a Galaxy A23).
+func _glow_pool() -> MeshInstance3D:
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(0.5, 0.0)
+	_glow = StandardMaterial3D.new()
+	_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_glow.albedo_texture = texture
+	_glow.albedo_color = Color(Palette.ECHO_BLUE, 0.16)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.0, 2.0)
+	var pool := MeshInstance3D.new()
+	pool.mesh = plane
+	pool.material_override = _glow
+	pool.position.y = 0.03
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return pool
+
+
+static func _no_shadows(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child in node.get_children():
+		_no_shadows(child)
 
 
 func _hologram(tint: Color, strength: float) -> ShaderMaterial:
@@ -92,7 +121,7 @@ func vanish() -> void:
 	_set_all(&"base_y", where.origin.y)
 	var tween := create_tween().set_parallel()
 	tween.tween_method(func(v: float) -> void: _set_all(&"reveal", v), 1.0, 0.0, 0.4).set_ease(Tween.EASE_IN)
-	tween.tween_property(_light, "light_energy", 0.0, 0.4)
+	tween.tween_property(_glow, "albedo_color:a", 0.0, 0.4)
 	tween.chain().tween_callback(queue_free)
 
 
