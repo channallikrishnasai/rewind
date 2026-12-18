@@ -301,14 +301,18 @@ func animate(velocity: Vector3, on_floor: bool, delta: float) -> void:
 	for i in 2:
 		var side := 1.0 if i == 0 else -1.0
 		var target := targets[i]
-		var ik := _solve(target.x, hip_y - HIP_DROP - ANKLE - target.y)
+		# The leg's plane tilts sideways to reach a foot planted out to the side, so the IK
+		# solves for the tilted length; otherwise the tilt lifts the foot off the floor.
+		var down := hip_y - HIP_DROP - ANKLE - target.y
+		var out_side := _side[i] * (1.0 - _air)
+		var ik := _solve(target.x, sqrt(down * down + out_side * out_side))
 		var air_thigh := tuck * (0.75 - 0.35 * side) + reach * 0.15 * side
 		var air_knee := -(0.15 + tuck * (1.2 - 0.3 * side) + reach * 0.2)
 		_thighs[i].rotation.x = lerpf(ik.x, air_thigh, _air)
 		_knees[i].rotation.x = lerpf(ik.y, air_knee, _air)
 		_ankles[i].rotation.x = -(_thighs[i].rotation.x + _knees[i].rotation.x) * ground + toe[i] + reach * 0.3
 		# Sideways: the thigh swings out/in so a planted foot holds its spot (and the hips' idle shift).
-		var spread := atan2(_side[i], hip_y - HIP_DROP - ANKLE) * (1.0 - _air)
+		var spread := atan2(out_side, down)
 		_thighs[i].rotation.z = spread - sway * 0.025 * idle / LEG
 		_ankles[i].rotation.z = -spread  # sole stays flat
 		if ground < 0.5:

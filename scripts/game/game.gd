@@ -96,6 +96,10 @@ func show_settings() -> void:
 	_push(Menus.settings(self))
 
 
+func show_leaderboard() -> void:
+	_push(Menus.leaderboard(self))
+
+
 func show_credits() -> void:
 	_push(Menus.credits(self))
 

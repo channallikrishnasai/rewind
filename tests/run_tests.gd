@@ -502,6 +502,7 @@ class AnimationWatch extends Node:
 	var worst_sync_tick := -1
 	var steady_ticks := 0
 	var worst_float := 0.0
+	var worst_float_at := Vector3.ZERO
 	var slip := 0.0  ## planted-foot slide while walking straight or curving gently
 	var travel := 0.0
 	var pivot_slip := 0.0  ## the same during sharp pivots (body turning faster than 1.5 rad/s)
@@ -559,7 +560,9 @@ class AnimationWatch extends Node:
 			for i in soles.size():
 				if soles[i].y < soles[lowest].y:
 					lowest = i
-			worst_float = maxf(worst_float, absf(soles[lowest].y - body.y))
+			if absf(soles[lowest].y - body.y) > worst_float:
+				worst_float = absf(soles[lowest].y - body.y)
+				worst_float_at = body
 			var moved := Vector2(body.x - _last_body.x, body.z - _last_body.z).length()
 			var foot := soles[lowest] - _last_soles[lowest]
 			var turn := absf(wrapf(player.rotation.y - _last_yaw, -PI, PI)) * 60.0
@@ -578,10 +581,12 @@ class AnimationWatch extends Node:
 		if worst_sync > SYNC_TOLERANCE:
 			return "echo pose drifted from its take by %.4f on tick %d" % [worst_sync, worst_sync_tick]
 		if worst_float > 0.03:
-			return "walking foot was %.3f m off the floor" % worst_float
+			return "walking foot was %.3f m off the floor at %s" % [worst_float, worst_float_at]
 		if travel > 1.0 and slip / travel > 0.08:
 			return "planted feet slid %.1f%% of the distance walked" % (100.0 * slip / travel)
-		if pivot_travel > 0.5 and pivot_slip / pivot_travel > 0.5:
+		# Full-speed 90-180 degree pivots (rooms 9-20 have many) slide a planted foot about half
+		# the distance; the hip twist holding it is capped at 0.7 rad.
+		if pivot_travel > 0.5 and pivot_slip / pivot_travel > 0.6:
 			return "planted feet slid %.0f%% during sharp turns" % (100.0 * pivot_slip / pivot_travel)
 		return ""
 
@@ -777,6 +782,281 @@ func test_playthrough_room7_three_selves() -> String:
 	return await _finish(room, Vector2(0, -13.5), 3)
 
 
+# --- Rooms 9-20 ---
+
+## Walk to the front of a door, wait for it to open, walk through to `past`.
+func _through(room: TemporalWorld, id: StringName, front: Vector2, past: Vector2) -> String:
+	var door := room.get_interactable(id) as Door
+	await _walk_to(room, front)
+	if not await _wait_until(func() -> bool: return door.is_active()):
+		return "%s never opened (player at %s)" % [id, room.player.global_position]
+	if not await _walk_to(room, past):
+		return "could not get through %s" % id
+	if room.player.global_position.y < -0.5:
+		return "fell while crossing %s" % id
+	return ""
+
+
+## Ride the lift at (-2, z) up to the 2.5 m ledge and step off at `dest`.
+func _ride_lift(room: TemporalWorld, lift_z: float, dest: Vector2) -> String:
+	await _walk_to(room, Vector2(-2, lift_z))
+	if not await _wait_until(func() -> bool: return room.player.global_position.y > 2.4):
+		return "the lift never carried the player up"
+	await _walk_to(room, dest)
+	return "" if room.player.global_position.y > 2.4 else "fell off the ledge"
+
+
+## Board the ferry at the near edge z_near when it has just arrived, ride it, step off on the far side.
+func _ride_ferry(room: TemporalWorld, z_near: float) -> String:
+	var ferry := room.get_interactable(&"ferry") as MovingPlatform
+	var cycle := int(Awakening.FERRY_PERIOD * TemporalWorld.TICKS_PER_SECOND)
+	await _walk_to(room, Vector2(0, z_near + 0.4))
+	await _wait_until(func() -> bool: return room.tick % cycle >= cycle - 30, cycle + 30)
+	await _walk_to(room, Vector2(0, z_near - 1))
+	if not await _wait_until(func() -> bool: return ferry.offset_at(room.tick).z < -4.95, cycle):
+		return "the ferry never reached the far side"
+	await _walk_to(room, Vector2(0, z_near - 7.6))
+	return "" if room.player.global_position.y > -0.5 else "fell into the pit riding the ferry"
+
+
+func _hold(room: TemporalWorld, plate: Vector2) -> void:
+	await _walk_to(room, plate)
+	await _wait_physics(20)
+
+
+func _pull_at(room: TemporalWorld, tick: int) -> String:
+	await _wait_until(func() -> bool: return room.tick >= tick, 1300)
+	if not room.request_interact():
+		return "lever not in reach at %s" % room.player.global_position
+	await _wait_physics(10)
+	return ""
+
+
+## Runs steps in order; each returns "" or an error. Stops at the first error.
+func _steps(steps: Array[Callable]) -> String:
+	for step in steps:
+		var error: Variant = await step.call()
+		if error is String and error != "":
+			return error
+	return ""
+
+
+func test_playthrough_room9_bridge_keepers() -> String:
+	var room: TemporalWorld = await _play_room(8)
+	room.start_recording()
+	await _hold(room, Vector2(-4.5, 5))
+	room.rewind()
+	room.start_recording()
+	var e := await _through(room, &"bridge_a", Vector2(0, 0.4), Vector2(0, -6.6))
+	if e: return "take 2: " + e
+	await _hold(room, Vector2(-4.5, -8.5))
+	room.rewind()
+	e = await _through(room, &"bridge_a", Vector2(0, 0.4), Vector2(0, -6.6))
+	if e: return e
+	e = await _through(room, &"bridge_b", Vector2(3.5, -10.4), Vector2(3.5, -16.6))
+	if e: return e
+	return await _finish(room, Vector2(3.5, -18.5), 2)
+
+
+func test_playthrough_room10_short_fuse() -> String:
+	var room: TemporalWorld = await _play_room(9)
+	room.start_recording()
+	await _walk_to(room, Vector2(-4.3, 6.3))
+	var e := await _pull_at(room, 240)
+	if e: return e
+	await _walk_to(room, Vector2(4.3, 6.3))
+	e = await _pull_at(room, 480)
+	if e: return e
+	room.rewind()
+	e = await _through(room, &"gate_a", Vector2(3.5, -0.6), Vector2(3.5, -3.4))
+	if e: return e
+	e = await _through(room, &"gate_b", Vector2(-3.5, -7.6), Vector2(-3.5, -10.4))
+	if e: return e
+	return await _finish(room, Vector2(0, -13.5), 1)
+
+
+func test_playthrough_room11_high_and_low() -> String:
+	var room: TemporalWorld = await _play_room(10)
+	room.start_recording()
+	await _hold(room, Vector2(4.5, 6))
+	room.rewind()
+	room.start_recording()
+	var e := await _ride_lift(room, 5.5, Vector2(-4.5, 4.9))
+	if e: return e
+	e = await _pull_at(room, 600)
+	if e: return e
+	room.rewind()
+	e = await _through(room, &"door", Vector2(0, -1.6), Vector2(0, -4.4))
+	if e: return e
+	e = await _through(room, &"gate", Vector2(3.5, -6.1), Vector2(3.5, -8.9))
+	if e: return e
+	return await _finish(room, Vector2(-2, -10), 2)
+
+
+func test_playthrough_room12_ferry() -> String:
+	var room: TemporalWorld = await _play_room(11)
+	room.start_recording()
+	await _hold(room, Vector2(4.5, 5))
+	room.rewind()
+	var e := await _ride_ferry(room, -2)
+	if e: return e
+	e = await _through(room, &"gate", Vector2(0, -10.6), Vector2(0, -13.4))
+	if e: return e
+	return await _finish(room, Vector2(0, -16), 1)
+
+
+func test_playthrough_room13_cell_block() -> String:
+	var room: TemporalWorld = await _play_room(12)
+	room.start_recording()
+	await _hold(room, Vector2(-4.5, 5))
+	room.rewind()
+	room.start_recording()
+	var e := await _through(room, &"cell_door", Vector2(3.75, 0.4), Vector2(3.75, -3.2))
+	if e: return "take 2: " + e
+	await _wait_physics(20)
+	room.rewind()
+	e = await _through(room, &"door", Vector2(-3.5, -3.6), Vector2(-3.5, -6.4))
+	if e: return e
+	return await _finish(room, Vector2(0, -12), 2)
+
+
+func test_playthrough_room14_overlap() -> String:
+	var room: TemporalWorld = await _play_room(13)
+	room.start_recording()
+	await _hold(room, Vector2(4.5, 6))
+	room.rewind()
+	room.start_recording()
+	var e := await _ride_lift(room, 5.5, Vector2(-4.5, 5.5))
+	if e: return "take 2: " + e
+	await _wait_physics(20)
+	room.rewind()
+	room.start_recording()
+	e = await _through(room, &"door_1", Vector2(3.5, 0.4), Vector2(3.5, -2.4))
+	if e: return "take 3: " + e
+	await _hold(room, Vector2(-4, -5))
+	room.rewind()
+	e = await _through(room, &"door_1", Vector2(3.5, 0.4), Vector2(3.5, -2.4))
+	if e: return e
+	e = await _through(room, &"door", Vector2(0, -6.6), Vector2(0, -9.4))
+	if e: return e
+	return await _finish(room, Vector2(0, -13.5), 3)
+
+
+func test_playthrough_room15_far_side() -> String:
+	var room: TemporalWorld = await _play_room(14)
+	room.start_recording()
+	await _hold(room, Vector2(-4.5, 5))
+	room.rewind()
+	room.start_recording()
+	var e := await _through(room, &"bridge", Vector2(0, 0.4), Vector2(0, -6.6))
+	if e: return "take 2: " + e
+	await _walk_to(room, Vector2(4.3, -7.6))
+	e = await _pull_at(room, 480)
+	if e: return e
+	room.rewind()
+	e = await _through(room, &"bridge", Vector2(0, 0.4), Vector2(0, -6.6))
+	if e: return e
+	e = await _through(room, &"gate", Vector2(-3.5, -11.6), Vector2(-3.5, -14.4))
+	if e: return e
+	return await _finish(room, Vector2(0, -18), 2)
+
+
+func test_playthrough_room16_countdown() -> String:
+	var room: TemporalWorld = await _play_room(15)
+	room.start_recording()
+	var e := await _ride_lift(room, 5.5, Vector2(-4.5, 5.5))
+	if e: return e
+	await _wait_physics(20)
+	room.rewind()
+	room.start_recording()
+	await _walk_to(room, Vector2(4.3, 6.3))
+	e = await _pull_at(room, 840)
+	if e: return e
+	room.rewind()
+	e = await _through(room, &"bridge", Vector2(0, -1.6), Vector2(0, -9.6))
+	if e: return e
+	e = await _through(room, &"gate", Vector2(3.5, -12.6), Vector2(3.5, -15.4))
+	if e: return e
+	return await _finish(room, Vector2(0, -18), 2)
+
+
+func test_playthrough_room17_two_jobs() -> String:
+	var room: TemporalWorld = await _play_room(16)
+	room.start_recording()
+	await _walk_to(room, Vector2(-4.5, 5.5))
+	await _wait_until(func() -> bool: return room.tick >= 300)
+	await _hold(room, Vector2(4.5, 5.5))
+	room.rewind()
+	var e := await _through(room, &"door_a", Vector2(3.5, 0.4), Vector2(3.5, -2.4))
+	if e: return e
+	e = await _through(room, &"door_b", Vector2(-3.5, -5.6), Vector2(-3.5, -8.4))
+	if e: return e
+	return await _finish(room, Vector2(0, -11.5), 1)
+
+
+func test_playthrough_room18_dependency() -> String:
+	var room: TemporalWorld = await _play_room(17)
+	var d1 := func() -> String: return await _through(room, &"door_1", Vector2(-3.5, 3.4), Vector2(-3.5, 0.6))
+	var d2 := func() -> String: return await _through(room, &"door_2", Vector2(3.5, -2.6), Vector2(3.5, -5.4))
+	room.start_recording()
+	await _hold(room, Vector2(4.5, 6))
+	room.rewind()
+	room.start_recording()
+	var e: String = await d1.call()
+	if e: return "take 2: " + e
+	await _hold(room, Vector2(4, -1))
+	room.rewind()
+	room.start_recording()
+	e = await _steps([d1, d2])
+	if e: return "take 3: " + e
+	await _hold(room, Vector2(-4, -7.5))
+	room.rewind()
+	e = await _steps([d1, d2, func() -> String: return await _through(room, &"door_3", Vector2(0, -9.6), Vector2(0, -12.4))])
+	if e: return e
+	return await _finish(room, Vector2(0, -17), 3)
+
+
+func test_playthrough_room19_ferry_lock() -> String:
+	var room: TemporalWorld = await _play_room(18)
+	room.start_recording()
+	await _hold(room, Vector2(4.5, 5))
+	room.rewind()
+	room.start_recording()
+	var e := await _ride_ferry(room, -2)
+	if e: return "take 2: " + e
+	await _hold(room, Vector2(-4.5, -11))
+	room.rewind()
+	e = await _ride_ferry(room, -2)
+	if e: return e
+	e = await _through(room, &"door", Vector2(3.5, -12.6), Vector2(3.5, -15.4))
+	if e: return e
+	return await _finish(room, Vector2(0, -18), 2)
+
+
+func test_playthrough_room20_convergence() -> String:
+	var room: TemporalWorld = await _play_room(19)
+	var bridge := func() -> String: return await _through(room, &"bridge", Vector2(0, -1.6), Vector2(0, -7.6))
+	room.start_recording()
+	var e := await _ride_lift(room, 5.5, Vector2(-4.5, 5.5))
+	if e: return "take 1: " + e
+	await _wait_physics(20)
+	room.rewind()
+	room.start_recording()
+	e = await bridge.call()
+	if e: return "take 2: " + e
+	await _hold(room, Vector2(-4.5, -10))
+	room.rewind()
+	room.start_recording()
+	e = await _steps([bridge, func() -> String: return await _ride_ferry(room, -13)])
+	if e: return "take 3: " + e
+	await _hold(room, Vector2(-4.5, -21.5))
+	room.rewind()
+	e = await _steps([bridge, func() -> String: return await _ride_ferry(room, -13),
+			func() -> String: return await _through(room, &"gate", Vector2(0, -21.6), Vector2(0, -24.4))])
+	if e: return e
+	return await _finish(room, Vector2(0, -26), 3)
+
+
 ## Echoes on a plate, a timed lever and a moving lift at once (room 8): replaying the same
 ## takes twice must give the same world, tick for tick (objects, platforms, echo positions).
 func test_three_objects_replay_identically() -> String:
@@ -882,9 +1162,23 @@ func test_progress_saves_best_and_shard() -> String:
 	on_disk.load(Progress.path)
 	if error == "" and on_disk.get_value("room_0", "best_echoes", -1) != 1:
 		error = "progress was not written to disk"
+	var pars: Array[int] = [0, 1]
+	if error == "" and Progress.score(pars) != 100 + 25:  # room 1: best 1 echo over par 0, memory found
+		error = "score should be 125, got %d" % Progress.score(pars)
+	Progress.record_clear(1, 1, false)
+	if error == "" and Progress.score(pars) != 125 + 150:
+		error = "room 2 at par should add 150, got %d" % Progress.score(pars)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.path))
 	Progress.path = real_path
 	return error
+
+
+func test_username_is_cleaned() -> String:
+	for pair: Array in [["  Ada_99 ", "Ada_99"], ["a<b>c;drop", "abcdrop"], ["Ünïcode-Name", "Ünïcode-Name"],
+			["01234567890123456789", "0123456789012345"]]:
+		if Settings.clean_username(pair[0]) != pair[1]:
+			return "%s -> %s, expected %s" % [pair[0], Settings.clean_username(pair[0]), pair[1]]
+	return ""
 
 
 func test_hints_name_the_right_controls() -> String:

@@ -106,6 +106,21 @@ func _initialize() -> void:
 	await _frames(30)
 	await _save("09_settings")
 
+	# 9b. Rooms list and leaderboard, with some rooms cleared.
+	for i in 9:
+		Progress.record_clear(i, Awakening.ROOMS[i].par + (1 if i == 4 else 0), i % 3 != 2)
+	Settings.set_value("username", "Subject_001")
+	game.show_main_menu()
+	await _frames(10)
+	game.show_rooms()
+	await _frames(30)
+	await _save("09b_rooms")
+	game.show_main_menu()
+	await _frames(10)
+	game.show_leaderboard()
+	await _frames(30)
+	await _save("09c_leaderboard")
+
 	# 10. Phone layout.
 	Settings.set_value("touch", "on")
 	game.start_room(3)

@@ -52,6 +52,7 @@ static func main_menu(game: Game) -> Control:
 	var any_cleared := Progress.is_cleared(0)
 	column.add_child(UIKit.button("Continue" if any_cleared else "Start", func() -> void: game.start_room(next)))
 	column.add_child(UIKit.button("Rooms", func() -> void: game.show_rooms()))
+	column.add_child(UIKit.button("Leaderboard", func() -> void: game.show_leaderboard()))
 	column.add_child(UIKit.button("Settings", func() -> void: game.show_settings()))
 	column.add_child(UIKit.button("Credits", func() -> void: game.show_credits()))
 	if OS.has_feature("pc"):
@@ -68,22 +69,22 @@ static func rooms(game: Game) -> Control:
 	var column := parts[1]
 	column.add_child(UIKit.label("CHAPTER 1  //  AWAKENING", 34, Palette.CYAN))
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.columns = 4  # 20 rooms: 4 x 5 fits a landscape phone without scrolling
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
 	column.add_child(grid)
 	for i in Awakening.count():
 		var info: Dictionary = Awakening.ROOMS[i]
 		var status := "locked"
 		if Progress.is_cleared(i):
-			status = "cleared  //  best %d echo%s" % [Progress.best_echoes(i), "" if Progress.best_echoes(i) == 1 else "es"]
+			status = "best %d echo%s" % [Progress.best_echoes(i), "" if Progress.best_echoes(i) == 1 else "es"]
 			if Progress.has_shard(i):
-				status += "  //  memory"
+				status += "  +  memory"
 		elif Progress.is_unlocked(i):
 			status = "not cleared"
 		var room := i
-		var b := UIKit.button("%d. %s\n%s" % [i + 1, info.title, status], func() -> void: game.start_room(room), 440)
-		b.add_theme_font_size_override("font_size", 20)
+		var b := UIKit.button("%d. %s\n%s" % [i + 1, info.title, status], func() -> void: game.start_room(room), 280)
+		b.add_theme_font_size_override("font_size", 17)
 		b.disabled = not Progress.is_unlocked(i)
 		grid.add_child(b)
 	column.add_child(UIKit.button("Back", func() -> void: game.go_back()))
@@ -118,6 +119,7 @@ static func settings(game: Game) -> Control:
 			func(index: int) -> void: Settings.set_value("vibration", "off" if index == 1 else "on")))
 	grid.add_child(_cycle_button("Screen shake", ["On", "Off"], 1 if Settings.get_value("shake", "on") == "off" else 0,
 			func(index: int) -> void: Settings.set_value("shake", "off" if index == 1 else "on")))
+	column.add_child(_username_field())
 	column.add_child(UIKit.label("Graphics Low = no glow, shadows or fog, lower resolution, 30 FPS cap.", 16, Palette.DIM))
 	column.add_child(UIKit.button("Back", func() -> void: game.go_back()))
 	return parts[0]
@@ -142,6 +144,53 @@ static func _slider(title: String, key: String, default: float, on_change: Calla
 		on_change.call(v))
 	box.add_child(slider)
 	return box
+
+
+static func _username_field() -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(UIKit.label("Username", 18, Color(Palette.WHITE, 0.85)))
+	var field := LineEdit.new()
+	field.text = String(Settings.get_value("username", ""))
+	field.placeholder_text = "Player"
+	field.max_length = 16
+	field.custom_minimum_size = Vector2(320, 48)
+	field.add_theme_font_size_override("font_size", 20)
+	field.text_changed.connect(func(text: String) -> void:
+		var clean := Settings.clean_username(text)
+		if clean != text.strip_edges():
+			var caret := field.caret_column
+			field.text = clean
+			field.caret_column = mini(caret, clean.length())
+		Settings.set_value("username", clean))
+	row.add_child(field)
+	return row
+
+
+static func leaderboard(game: Game) -> Control:
+	var parts := UIKit.screen(0.85)
+	var column := parts[1]
+	column.add_child(UIKit.label("LEADERBOARD", 40, Palette.CYAN))
+	var player_name := String(Settings.get_value("username", ""))
+	var cleared := 0
+	var perfect := 0
+	var memories := 0
+	var pars := Awakening.pars()
+	for room in pars.size():
+		if Progress.is_cleared(room):
+			cleared += 1
+			perfect += 1 if Progress.best_echoes(room) <= pars[room] else 0
+			memories += 1 if Progress.has_shard(room) else 0
+	column.add_child(UIKit.label(player_name if player_name != "" else "Player (set a username in Settings)", 26))
+	column.add_child(UIKit.label("SCORE  %d" % Progress.score(pars), 44, Palette.ECHO_BLUE))
+	column.add_child(UIKit.label("Rooms %d / %d   //   At par %d   //   Memories %d" % [cleared, pars.size(), perfect, memories], 20, Color(Palette.WHITE, 0.85)))
+	column.add_child(UIKit.label("100 per room, +50 at or under par, +25 per memory.", 16, Palette.DIM))
+	# shortcut: global ranking waits for the Google Play Games plugin and Play Console setup
+	# (docs/ANDROID_RELEASE.md); until then this screen shows this device's score only.
+	column.add_child(UIKit.label("Global ranking: Google Play Games, coming with the Play Store release.", 16, Palette.DIM))
+	column.add_child(UIKit.button("Back", func() -> void: game.go_back()))
+	return parts[0]
 
 
 static func credits(game: Game) -> Control:

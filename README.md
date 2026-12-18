@@ -23,17 +23,20 @@ Android build, release blockers and device test checklist: [docs/ANDROID_RELEASE
 | Settings: volume, sensitivity, shake, vibration, graphics | Phone layout with touch controls |
 | ![Character](docs/screenshots/11-character.jpg) | ![Stride](docs/screenshots/12-stride.jpg) |
 | The player beside its echo from a moment ago | Walking: planted foot flat on the floor, heel lifting behind |
-| ![Room 8](docs/screenshots/room-8-awakening.jpg) | |
-| Room 8: bridge, lift and timed gate | |
+| ![Room 8](docs/screenshots/room-8-awakening.jpg) | ![Rooms](docs/screenshots/13-rooms.jpg) |
+| Room 8: bridge, lift and timed gate | All 20 rooms, with best echoes and memories |
+| ![Leaderboard](docs/screenshots/14-leaderboard.jpg) | |
+| Leaderboard: username and chapter score | |
 
 All captured from the running game by `tests/screenshot_rooms.gd` (real recordings and rewinds, nothing staged; the title card and hint text are hidden in the showcase shots).
 
 ## What's in it
 
-- **Chapter 1, "Awakening"**: 8 rooms: Wake, First Echo, Two Plates, Timing, Ascent, Chain, Three Selves, Awakening.
+- **Chapter 1, "Awakening"**: 20 rooms. Rooms 1-8 teach one idea each: Wake, First Echo, Two Plates, Timing, Ascent, Chain, Three Selves, Awakening. Rooms 9-20 combine them and get harder: Bridge Keepers, Short Fuse, High and Low, Ferry, Cell Block, Overlap, Far Side, Countdown, Two Jobs, Dependency, Ferry Lock, Convergence. They add moving ferries over pits, locked cells, doors that need three plates at once, and one echo doing two jobs in sequence.
+- **Username and leaderboard**: set a username in Settings. The Leaderboard screen shows your chapter score (100 per room, +50 at or under par, +25 per memory). The global Google Play Games board is not connected yet (see `docs/ANDROID_RELEASE.md`).
 - **Echo system**: up to 3 echoes per room, 20 s per recording, exact replays (positions recorded every physics tick, lever pulls replayed on the same tick).
 - **Puzzle pieces**: pressure plates, doors, rising bridges, toggle and timed levers, lifts, memory shards (optional collectibles with story logs).
-- **Menus**: main menu, room select with progress, settings (camera, quality, touch controls), pause, room-clear screen with par.
+- **Menus**: main menu, room select with progress, leaderboard, settings (camera, quality, touch controls), pause, room-clear screen with par.
 - **Saves**: progress and settings are saved automatically.
 - **Controls**: keyboard + mouse, and on-screen touch controls on phones.
 - **Sound**: generated sound effects (`python tools/make_sfx.py` rebuilds them).
@@ -70,7 +73,7 @@ Open the folder in Godot 4.8 and press F5. Running from the editor unlocks every
 godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
 ```
 
-42 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
+56 tests, including every echo rule from the design doc, full playthroughs of all 20 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
 
 Showcase screenshots and every room (needs a window): `godot --path . --script res://tests/screenshot_rooms.gd -- <folder>`
 

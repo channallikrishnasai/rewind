@@ -37,6 +37,11 @@ static func theme() -> Theme:
 	filled.set_content_margin_all(4)
 	_theme.set_stylebox("grabber_area", "HSlider", filled)
 	_theme.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	_theme.set_stylebox("normal", "LineEdit", normal)
+	_theme.set_stylebox("focus", "LineEdit", _box(Color(0, 0, 0, 0), Palette.CYAN))
+	_theme.set_color("font_color", "LineEdit", Palette.WHITE)
+	_theme.set_color("font_placeholder_color", "LineEdit", Palette.DIM)
+	_theme.set_color("caret_color", "LineEdit", Palette.CYAN)
 	return _theme
 
 

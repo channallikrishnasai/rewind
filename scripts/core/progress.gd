@@ -44,6 +44,15 @@ static func first_unfinished(room_count: int) -> int:
 	return 0
 
 
+## Chapter score for the leaderboard: per cleared room 100, +50 at or under par, +25 for its memory.
+static func score(pars: Array[int]) -> int:
+	var total := 0
+	for room in pars.size():
+		if is_cleared(room):
+			total += 100 + (50 if best_echoes(room) <= pars[room] else 0) + (25 if has_shard(room) else 0)
+	return total
+
+
 static func record_clear(room: int, echoes_used: int, shard: bool) -> void:
 	var cfg := _load()
 	var section := "room_%d" % room

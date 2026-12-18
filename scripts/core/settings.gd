@@ -31,6 +31,12 @@ static func set_value(key: String, value: Variant) -> void:
 		push_warning("Could not save settings: %s" % error_string(err))
 
 
+## Letters, digits, spaces, _ and -, at most 16; what the leaderboard shows.
+static func clean_username(text: String) -> String:
+	var not_allowed := RegEx.create_from_string("[^\\p{L}\\p{N} _-]")
+	return not_allowed.sub(text, "", true).strip_edges().left(16)
+
+
 static func get_camera_mode() -> GameCamera.Mode:
 	return get_value("camera_mode", GameCamera.Mode.FIXED)
 
