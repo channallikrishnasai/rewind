@@ -186,9 +186,12 @@ static func leaderboard(game: Game) -> Control:
 	column.add_child(UIKit.label("SCORE  %d" % Progress.score(pars), 44, Palette.ECHO_BLUE))
 	column.add_child(UIKit.label("Rooms %d / %d   //   At par %d   //   Memories %d" % [cleared, pars.size(), perfect, memories], 20, Color(Palette.WHITE, 0.85)))
 	column.add_child(UIKit.label("100 per room, +50 at or under par, +25 per memory.", 16, Palette.DIM))
-	# shortcut: global ranking waits for the Google Play Games plugin and Play Console setup
-	# (docs/ANDROID_RELEASE.md); until then this screen shows this device's score only.
-	column.add_child(UIKit.label("Global ranking: Google Play Games, coming with the Play Store release.", 16, Palette.DIM))
+	if game.play_games.available():
+		column.add_child(UIKit.button("Global ranking (Google Play Games)", func() -> void:
+			game.play_games.submit(Progress.score(pars))
+			game.play_games.show_board(), 480))
+	else:
+		column.add_child(UIKit.label("Global ranking: Google Play Games, on the Play Store version.", 16, Palette.DIM))
 	column.add_child(UIKit.button("Back", func() -> void: game.go_back()))
 	return parts[0]
 

@@ -8,6 +8,7 @@ var room_index := -1
 var camera: GameCamera
 var hud: Hud
 var touch: TouchControls
+var play_games := PlayGames.new()
 
 var _environment: Environment
 var _sun: DirectionalLight3D
@@ -25,6 +26,7 @@ var _cinematic_tick := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus must work while the room is paused
 	add_child(Sfx.new())
+	add_child(play_games)
 	if OS.is_debug_build() and OS.has_feature("mobile"):
 		add_child(PerfLog.new())
 	_build_lighting()
@@ -308,6 +310,7 @@ func _pulse_floor(color: Color, strength: float) -> void:
 
 func _on_room_completed(echoes_used: int, shard: bool) -> void:
 	Progress.record_clear(room_index, echoes_used, shard)
+	play_games.submit(Progress.score(Awakening.pars()))
 	var finished := world
 	# Celebrate: white flash, sparks from the player, camera eases in, a long buzz.
 	hud.flash(Palette.WHITE, 0.5, 0.9)

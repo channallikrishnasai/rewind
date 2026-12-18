@@ -33,12 +33,13 @@ All captured from the running game by `tests/screenshot_rooms.gd` (real recordin
 ## What's in it
 
 - **Chapter 1, "Awakening"**: 20 rooms. Rooms 1-8 teach one idea each: Wake, First Echo, Two Plates, Timing, Ascent, Chain, Three Selves, Awakening. Rooms 9-20 combine them and get harder: Bridge Keepers, Short Fuse, High and Low, Ferry, Cell Block, Overlap, Far Side, Countdown, Two Jobs, Dependency, Ferry Lock, Convergence. They add moving ferries over pits, locked cells, doors that need three plates at once, and one echo doing two jobs in sequence.
-- **Username and leaderboard**: set a username in Settings. The Leaderboard screen shows your chapter score (100 per room, +50 at or under par, +25 per memory). The global Google Play Games board is not connected yet (see `docs/ANDROID_RELEASE.md`).
+- **Username and leaderboard**: set a username in Settings. The Leaderboard screen shows your chapter score (100 per room, +50 at or under par, +25 per memory). On Android the score also goes to a global Google Play Games leaderboard, once the Play Console IDs are filled in (see `docs/ANDROID_RELEASE.md`, row 6b).
 - **Echo system**: up to 3 echoes per room, 20 s per recording, exact replays (positions recorded every physics tick, lever pulls replayed on the same tick).
 - **Puzzle pieces**: pressure plates, doors, rising bridges, toggle and timed levers, lifts, memory shards (optional collectibles with story logs).
 - **Menus**: main menu, room select with progress, leaderboard, settings (camera, quality, touch controls), pause, room-clear screen with par.
 - **Saves**: progress and settings are saved automatically.
 - **Controls**: keyboard + mouse, and on-screen touch controls on phones.
+- **Third-party**: [godot-play-game-services](https://github.com/godot-sdk-integrations/godot-play-game-services) (MIT) in `addons/`, for Play Games leaderboards.
 - **Sound**: generated sound effects (`python tools/make_sfx.py` rebuilds them).
 
 ## Run
