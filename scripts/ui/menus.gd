@@ -95,6 +95,7 @@ static func settings(game: Game) -> Control:
 	var parts := UIKit.screen(0.85)
 	var column := parts[1]
 	column.add_child(UIKit.label("SETTINGS", 40, Palette.CYAN))
+	column.add_child(_username_field())  # at the top: the phone keyboard covers the lower half
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -119,7 +120,6 @@ static func settings(game: Game) -> Control:
 			func(index: int) -> void: Settings.set_value("vibration", "off" if index == 1 else "on")))
 	grid.add_child(_cycle_button("Screen shake", ["On", "Off"], 1 if Settings.get_value("shake", "on") == "off" else 0,
 			func(index: int) -> void: Settings.set_value("shake", "off" if index == 1 else "on")))
-	column.add_child(_username_field())
 	column.add_child(UIKit.label("Graphics Low = no glow, shadows or fog, lower resolution, 30 FPS cap.", 16, Palette.DIM))
 	column.add_child(UIKit.button("Back", func() -> void: game.go_back()))
 	return parts[0]
