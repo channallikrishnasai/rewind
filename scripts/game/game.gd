@@ -174,7 +174,6 @@ func start_room(index: int) -> void:
 	get_tree().paused = false
 	_unload_room()
 	_hide_backdrop()
-	camera.fixed_pitch_degrees = -60.0
 	camera.mode = Settings.get_camera_mode()
 	room_index = index
 	world = Awakening.build_room(index)
@@ -187,7 +186,7 @@ func start_room(index: int) -> void:
 	world.rewound.connect(_on_rewound)
 	camera.fixed_yaw_degrees = world.camera_yaw_degrees
 	camera.follow(world.player)
-	camera.frame_room(world.view_center, world.view_length)
+	_frame_for_screen()
 	world.player.camera_rig = camera
 	world.player.landed.connect(func(strength: float) -> void: camera.shake(0.03 + 0.05 * strength))
 	var touch_on := _touch_enabled()
@@ -379,16 +378,32 @@ func apply_settings() -> void:
 	if world:
 		touch.visible = _touch_enabled()
 		hud.set_touch(touch.visible)
+		_frame_for_screen()
 
 
 ## 3D resolution scale. Phone GPU time grows with pixel count (Galaxy A23, 2408x1080: ~50 ms a
-## frame at full size, ~25 ms at 0.6), so phones render the 3D view at about 1 million pixels.
+## frame at full size, ~25 ms at 0.6), so phones render the 3D view at about 0.8 million pixels
+## (the close phone camera fills more of the screen with lit walls, so 1 million missed 30 FPS).
 ## Menus, HUD and text stay at full resolution. Low goes 25% further.
 static func render_scale(screen_pixels: int, mobile: bool, low: bool) -> float:
 	var scale := 1.0
 	if mobile and screen_pixels > 0:
-		scale = clampf(sqrt(1.0e6 / screen_pixels), 0.5, 1.0)
+		scale = clampf(sqrt(0.8e6 / screen_pixels), 0.5, 1.0)
 	return maxf(scale * (0.75 if low else 1.0), 0.4)
+
+
+## With touch controls (a phone) the whole-room view leaves the character ~70 px tall on a 6"
+## screen, so the fixed camera comes closer, tilts less and follows the player more.
+func _frame_for_screen() -> void:
+	camera.fixed_pitch_degrees = -60.0
+	camera.frame_room(world.view_center, world.view_length)
+	if _touch_enabled():
+		camera.fixed_pitch_degrees = -50.0
+		camera.fixed_follow = 0.75
+		camera.fixed_distance = clampf(world.view_length * 0.6, 8.5, 12.0)
+	else:
+		camera.fixed_follow = 0.45
+	camera.snap()
 
 
 func _touch_enabled() -> bool:

@@ -851,13 +851,13 @@ func test_game_pauses_when_app_is_backgrounded() -> String:
 	return "" if was_paused else "the room kept running after the app was backgrounded"
 
 
-func test_render_scale_keeps_phones_near_one_megapixel() -> String:
+func test_render_scale_keeps_phones_under_a_megapixel() -> String:
 	var phone := Game.render_scale(2408 * 1080, true, false)
-	if absf(phone - 0.62) > 0.02:
-		return "2408x1080 phone should render 3D at ~0.62, got %.2f" % phone
+	if absf(phone - 0.56) > 0.02:
+		return "2408x1080 phone should render 3D at ~0.56, got %.2f" % phone
 	if Game.render_scale(2408 * 1080, true, true) >= phone:
 		return "Low must render fewer pixels than High"
-	if Game.render_scale(1280 * 720, true, false) != 1.0 or Game.render_scale(2560 * 1440, false, false) != 1.0:
+	if Game.render_scale(960 * 540, true, false) != 1.0 or Game.render_scale(2560 * 1440, false, false) != 1.0:
 		return "small phone screens and PCs keep full resolution"
 	return ""
 
