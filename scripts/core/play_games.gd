@@ -8,6 +8,7 @@ const LEADERBOARD_ID := ""
 
 var signed_in := false
 var _android: Object
+var _board_after_sign_in := false  ## the Leaderboard button asked while signed out
 
 
 func _ready() -> void:
@@ -17,12 +18,25 @@ func _ready() -> void:
 	if service.initialize() != 0:  # PLUGIN_NOT_FOUND: an export without the plugin
 		return
 	_android = service.android_plugin
-	_android.userAuthenticated.connect(func(ok: bool) -> void: signed_in = ok)
+	_android.userAuthenticated.connect(_on_authenticated)
 	_android.isAuthenticated()  # Play Games signs in silently at start-up when it can
 
 
 func available() -> bool:
 	return _android != null
+
+
+## Sign-in finished (silent at start-up, or from the button). Clears made before it are only in
+## the local save, so the whole chapter score goes up now; Play Games keeps the best anyway.
+func _on_authenticated(ok: bool) -> void:
+	signed_in = ok
+	if not ok:
+		_board_after_sign_in = false
+		return
+	submit(Progress.score(Awakening.pars()))
+	if _board_after_sign_in:
+		_board_after_sign_in = false
+		_android.showLeaderboard(LEADERBOARD_ID)
 
 
 ## Sends the chapter score; Play Games keeps each player's best.
@@ -35,6 +49,8 @@ func submit(score: int) -> void:
 func show_board() -> void:
 	if not _android:
 		return
-	if not signed_in:
+	if signed_in:
+		_android.showLeaderboard(LEADERBOARD_ID)
+	else:
+		_board_after_sign_in = true  # opened by _on_authenticated once sign-in completes
 		_android.signIn()
-	_android.showLeaderboard(LEADERBOARD_ID)

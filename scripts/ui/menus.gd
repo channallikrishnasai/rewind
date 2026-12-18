@@ -162,10 +162,20 @@ static func _username_field() -> Control:
 		if clean != text.strip_edges():
 			var caret := field.caret_column
 			field.text = clean
-			field.caret_column = mini(caret, clean.length())
-		Settings.set_value("username", clean))
+			field.caret_column = mini(caret, clean.length()))
+	# Saved once typing is done (Enter, tapping away, leaving Settings), not on every key.
+	var save := func(_text := "") -> void: Settings.set_value("username", Settings.clean_username(field.text))
+	field.text_submitted.connect(save)
+	field.focus_exited.connect(save)
+	field.tree_exiting.connect(save)
 	row.add_child(field)
-	return row
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.add_child(row)
+	var note := UIKit.label("Shown on your Score screen. Google Play Games uses your Play Games name.", 14, Color(Palette.WHITE, 0.55))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(note)
+	return box
 
 
 static func leaderboard(game: Game) -> Control:
