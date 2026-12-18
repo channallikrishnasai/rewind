@@ -3,12 +3,17 @@ extends RefCounted
 ## Saved progress per room, in user://progress.cfg: cleared, best echo count, shard found.
 
 static var path := "user://progress.cfg"
+static var _cfg: ConfigFile
+static var _cfg_path := ""
 
 
+## Read the file once and keep it; read again only if `path` changes (tests use their own file).
 static func _load() -> ConfigFile:
-	var cfg := ConfigFile.new()
-	cfg.load(path)  # missing file = no progress yet
-	return cfg
+	if _cfg == null or _cfg_path != path:
+		_cfg = ConfigFile.new()
+		_cfg.load(path)  # missing file = no progress yet
+		_cfg_path = path
+	return _cfg
 
 
 static func is_cleared(room: int) -> bool:
@@ -23,9 +28,13 @@ static func has_shard(room: int) -> bool:
 	return _load().get_value("room_%d" % room, "shard", false)
 
 
-## Rooms unlock in order. Debug builds (running from the editor) unlock everything for testing.
+## Rooms unlock in order. Only the editor unlocks everything (a debug APK on a phone keeps the order).
 static func is_unlocked(room: int) -> bool:
-	return OS.is_debug_build() or room == 0 or is_cleared(room - 1)
+	return OS.has_feature("editor") or unlocked_in_order(room)
+
+
+static func unlocked_in_order(room: int) -> bool:
+	return room == 0 or is_cleared(room - 1)
 
 
 static func first_unfinished(room_count: int) -> int:

@@ -67,10 +67,10 @@ Open the folder in Godot 4.8 and press F5. Running from the editor unlocks every
 ## Tests
 
 ```
-godot --headless --path . --script res://tests/run_tests.gd
+godot --headless --fixed-fps 60 --path . --script res://tests/run_tests.gd
 ```
 
-41 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
+42 tests, including every echo rule from the design doc, full playthroughs of all 8 rooms with simulated controls, saving, and touch input (joystick, and camera swipes that start on a button being ignored). Exits 0 when all pass. Set `TEST=<part of a name>` to run only some.
 
 Showcase screenshots and every room (needs a window): `godot --path . --script res://tests/screenshot_rooms.gd -- <folder>`
 

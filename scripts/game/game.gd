@@ -25,6 +25,8 @@ var _cinematic_tick := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # menus must work while the room is paused
 	add_child(Sfx.new())
+	if OS.is_debug_build() and OS.has_feature("mobile"):
+		add_child(PerfLog.new())
 	_build_lighting()
 	camera = GameCamera.create()
 	camera.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -68,6 +70,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:  # Android back button
 		go_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or (
+			what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("mobile")):
+		if _cinematic:
+			_end_rewind_cinematic()
+		show_pause()  # a call or the home button: never come back to a running take
 
 
 # --- screens ---

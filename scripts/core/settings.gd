@@ -4,17 +4,27 @@ extends RefCounted
 ## Keys: camera_mode (GameCamera.Mode), quality ("high"/"low"), touch ("auto"/"on"/"off").
 
 static var path := "user://settings.cfg"
+static var _cfg: ConfigFile
+static var _cfg_path := ""
+
+
+## Read the file once and keep it; read again only if `path` changes (tests use their own file).
+static func _load() -> ConfigFile:
+	if _cfg == null or _cfg_path != path:
+		_cfg = ConfigFile.new()
+		_cfg.load(path)
+		_cfg_path = path
+	return _cfg
 
 
 static func get_value(key: String, default: Variant) -> Variant:
-	var cfg := ConfigFile.new()
-	cfg.load(path)
-	return cfg.get_value("settings", key, default)
+	return _load().get_value("settings", key, default)
 
 
 static func set_value(key: String, value: Variant) -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(path)
+	var cfg := _load()
+	if cfg.get_value("settings", key, null) == value:
+		return  # unchanged: no disk write
 	cfg.set_value("settings", key, value)
 	var err := cfg.save(path)
 	if err != OK:

@@ -827,6 +827,30 @@ func _world_states(room: TemporalWorld, ticks: int) -> Dictionary:
 	return states
 
 
+## A phone call or the home button must pause a running room, not leave a take recording.
+func test_game_pauses_when_app_is_backgrounded() -> String:
+	var real_settings := Settings.path
+	var real_progress := Progress.path
+	Settings.path = "user://test_settings.cfg"
+	Progress.path = "user://test_progress.cfg"
+	var game: Game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	await _wait_physics(2)
+	game.start_room(0)
+	await _wait_physics(5)
+	game.world.start_recording()
+	game.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	var was_paused := paused
+	paused = false
+	game.queue_free()
+	await _wait_physics(2)
+	for path in [Settings.path, Progress.path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Settings.path = real_settings
+	Progress.path = real_progress
+	return "" if was_paused else "the room kept running after the app was backgrounded"
+
+
 func test_progress_saves_best_and_shard() -> String:
 	var real_path := Progress.path
 	Progress.path = "user://test_progress.cfg"
@@ -841,6 +865,12 @@ func test_progress_saves_best_and_shard() -> String:
 		error = "expected cleared, best 1, shard kept; got %s, %d, %s" % [Progress.is_cleared(0), Progress.best_echoes(0), Progress.has_shard(0)]
 	if error == "" and (Progress.first_unfinished(8) != 1 or Progress.is_cleared(1)):
 		error = "next unfinished room should be room 2"
+	if error == "" and not (Progress.unlocked_in_order(1) and not Progress.unlocked_in_order(2)):
+		error = "rooms must unlock in order"
+	var on_disk := ConfigFile.new()
+	on_disk.load(Progress.path)
+	if error == "" and on_disk.get_value("room_0", "best_echoes", -1) != 1:
+		error = "progress was not written to disk"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Progress.path))
 	Progress.path = real_path
 	return error
