@@ -1131,6 +1131,36 @@ func test_game_pauses_when_app_is_backgrounded() -> String:
 	return "" if was_paused else "the room kept running after the app was backgrounded"
 
 
+func test_stopping_settles_feet_with_steps_not_skating() -> String:
+	var material := StandardMaterial3D.new()
+	var model := CharacterModel.build(material, material, material)
+	root.add_child(model)
+	await process_frame  # sole_points() needs the model in the tree
+	var dt := 1.0 / 60.0
+	for i in 45:  # walk forward, stop mid-stride
+		model.animate(Vector3(0, 0, -3.0), true, dt)
+	var skate := 0.0
+	var highest := 0.0
+	var last := model.sole_points()
+	for i in 120:  # 2 s standing still
+		model.animate(Vector3.ZERO, true, dt)
+		var soles := model.sole_points()
+		for k in soles.size():
+			highest = maxf(highest, soles[k].y)
+			if soles[k].y < 0.01 and last[k].y < 0.01:
+				skate += Vector2(soles[k].x - last[k].x, soles[k].z - last[k].z).length()
+		last = soles
+	var spread := absf(model._foot[0]) + absf(model._foot[1]) + absf(model._side[0]) + absf(model._side[1])
+	model.queue_free()
+	if spread > 0.01:
+		return "feet still %.3f m off their standing spots after 2 s" % spread
+	if highest < 0.02:
+		return "no foot lifted to settle (highest sole %.3f m)" % highest
+	if skate > 0.03:
+		return "grounded feet skated %.3f m while settling" % skate
+	return ""
+
+
 func test_adaptive_scale_steps_down_and_back() -> String:
 	var base := 0.6
 	var down := Game.adaptive_scale(base, base, 34.0)

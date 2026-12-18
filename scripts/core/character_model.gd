@@ -51,6 +51,8 @@ var _liftoff := PackedFloat32Array([0.0, 0.0])  ## where the swinging foot left 
 var _side := PackedFloat32Array([0.0, 0.0])  ## each foot's sideways offset (body moving sideways)
 var _side_liftoff := PackedFloat32Array([0.0, 0.0])
 var _planted := PackedByteArray([1, 1])
+var _settling := -1  ## foot taking the settle step after stopping, or -1
+var _settle_lift := PackedFloat32Array([0.0, 0.0])
 var _energy := 0.0  ## suit-light boost, decays
 var _recording := false
 
@@ -149,6 +151,8 @@ func reset() -> void:
 	_side = PackedFloat32Array([0.0, 0.0])
 	_side_liftoff = PackedFloat32Array([0.0, 0.0])
 	_planted = PackedByteArray([1, 1])
+	_settling = -1
+	_settle_lift = PackedFloat32Array([0.0, 0.0])
 
 
 ## The joint values that make up the pose, for tests that compare two bodies.
@@ -269,15 +273,32 @@ func animate(velocity: Vector3, on_floor: bool, delta: float) -> void:
 			_side[i] = lerpf(_side_liftoff[i], 0.0, smoothstep(0.0, 1.0, t))
 			lift = sin(PI * t) * lerpf(0.09, 0.22, run)
 			pitch = (1.0 - t) * -0.5 + smoothstep(0.7, 1.0, t) * 0.15
-		if gait < 0.05:  # standing still: shuffle the feet back under the hips
-			_foot[i] = move_toward(_foot[i], 0.0, delta * 0.6)
-			_liftoff[i] = move_toward(_liftoff[i], 0.0, delta * 0.6)
-			_side[i] = move_toward(_side[i], 0.0, delta * 0.6)
-			_side_liftoff[i] = move_toward(_side_liftoff[i], 0.0, delta * 0.6)
+		# Standing still: one settle step at a time (the far foot lifts and sets down under the
+		# hip, then the other) instead of both feet skating back across the floor.
+		var settle_up := 0.0
+		if gait < 0.05 and ground > 0.5:
+			if _settling == -1:
+				var off := [absf(_foot[0]) + absf(_side[0]), absf(_foot[1]) + absf(_side[1])]
+				var far := 0 if off[0] >= off[1] else 1
+				if off[far] > 0.04:
+					_settling = far
+			if _settling == i:
+				_foot[i] = move_toward(_foot[i], 0.0, delta * 1.6)
+				_side[i] = move_toward(_side[i], 0.0, delta * 1.6)
+				_liftoff[i] = _foot[i]
+				_side_liftoff[i] = _side[i]
+				var left := absf(_foot[i]) + absf(_side[i])
+				settle_up = minf(0.06, left * 0.4)
+				if left < 0.001:
+					_settling = -1
+		elif _settling == i:
+			_settling = -1
+		_settle_lift[i] = lerpf(_settle_lift[i], settle_up, 1.0 - exp((-25.0 if gait < 0.05 else -75.0) * delta))
 		_foot[i] = clampf(_foot[i], -0.55, 0.55)
 		_side[i] = clampf(_side[i], -0.3, 0.3)
 		var f := _foot[i]
-		lift *= gait * ground
+		var cycle_lift := lift * gait * ground
+		lift = cycle_lift + _settle_lift[i] * ground
 		pitch *= gait * ground
 		# The foot rolls over its toe (heel up) or heel (toe up), so the ankle rises with it.
 		var roll := TOE * sin(-pitch) if pitch < 0.0 else HEEL * sin(pitch)
@@ -287,7 +308,9 @@ func animate(velocity: Vector3, on_floor: bool, delta: float) -> void:
 		var turn_shift := HIP_SIDE * (-1.0 if i == 0 else 1.0) * sin(_plant_yaw[i])
 		targets.append(Vector2(f + pivot_shift + turn_shift, lift + roll))
 		toe.append(pitch)
-		if lift < 0.001:  # planted: the hips must be low enough for this leg to reach the floor
+		# Planted (or the standing foot while the other settles): the hips must be low enough for
+		# this leg to reach the floor.
+		if cycle_lift < 0.001 or (gait < 0.05 and _settling != i):
 			var reach_sq := pow(f + pivot_shift + turn_shift, 2) + _side[i] * _side[i]
 			stand = minf(stand, sqrt(maxf(LEG * LEG * 0.985 - reach_sq, 0.01)) + ANKLE + HIP_DROP + roll)
 	var crouch := _land * 0.2 + _interact_curve() * 0.05
