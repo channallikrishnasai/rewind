@@ -22,8 +22,7 @@ var _back_stack: Array[Callable] = []
 var _cinematic: Tween
 var _cinematic_tick := 0
 var _base_scale := 1.0  ## render_scale() for this screen and quality; adaptive_scale() drops below it
-var _gpu_ms_sum := 0.0
-var _gpu_frames := 0
+var _gpu_ms := PackedFloat32Array()  ## this second's GPU frame times
 
 
 func _ready() -> void:
@@ -407,17 +406,16 @@ static func render_scale(screen_pixels: int, mobile: bool, low: bool) -> float:
 	return maxf(scale * (0.75 if low else 1.0), 0.4)
 
 
-## Once a second on phones: average GPU time decides whether the 3D view drops a resolution step
+## Once a second on phones: the median GPU time (one-off spikes, like a room loading, don't count) decides whether the 3D view drops a resolution step
 ## (busy rooms, three echoes, a hot throttled phone) or climbs back towards _base_scale.
 func _adapt_resolution() -> void:
-	_gpu_ms_sum += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
-	_gpu_frames += 1
-	if _gpu_frames < 30:
+	_gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
+	if _gpu_ms.size() < 30:
 		return
+	_gpu_ms.sort()
 	var viewport := get_viewport()
-	viewport.scaling_3d_scale = adaptive_scale(viewport.scaling_3d_scale, _base_scale, _gpu_ms_sum / _gpu_frames)
-	_gpu_ms_sum = 0.0
-	_gpu_frames = 0
+	viewport.scaling_3d_scale = adaptive_scale(viewport.scaling_3d_scale, _base_scale, _gpu_ms[_gpu_ms.size() / 2])
+	_gpu_ms.clear()
 
 
 ## 30 FPS needs the GPU under 33 ms a frame. Above 30 ms: one step down (0.81x the pixels), never
