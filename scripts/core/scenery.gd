@@ -11,7 +11,7 @@ static func enabled() -> bool:
 
 
 static func is_phone() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web")  # browsers froze for a minute compiling the extras
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
 ## Round meshes get twice the sides here.
@@ -69,7 +69,10 @@ static func add_to_room(world: Node3D, half_width: float, z_front: float, z_back
 
 
 ## Dust simulated on the GPU, swirled by turbulence: like Effects.motes, but four times as many.
-static func dust(color: Color, extents: Vector3) -> GPUParticles3D:
+## Browsers get CPU dust: Chrome on Windows froze for a minute compiling the GPU simulation.
+static func dust(color: Color, extents: Vector3) -> Node3D:
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		return Effects.motes(color, 90, extents, 0.12, 0.035)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * 0.035
 	quad.material = Effects.spark_material(color)
