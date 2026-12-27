@@ -4,6 +4,7 @@ extends RefCounted
 ## frame rate was measured on a real one. Looks only: no collision, and no global random numbers.
 
 static var _noise_textures := {}
+static var _rich_shaders := {}
 
 
 static func enabled() -> bool:
@@ -21,9 +22,11 @@ static func segments(count: int) -> int:
 
 ## The same shader, with its RICH part (surface texture and gloss) compiled in.
 static func rich_shader(plain: Shader) -> Shader:
-	var shader := Shader.new()
-	shader.code = plain.code.replace("shader_type spatial;", "shader_type spatial;\n#define RICH")
-	return shader
+	if not _rich_shaders.has(plain):  # one compile per game, not one per room
+		var shader := Shader.new()
+		shader.code = plain.code.replace("shader_type spatial;", "shader_type spatial;\n#define RICH")
+		_rich_shaders[plain] = shader
+	return _rich_shaders[plain]
 
 
 static func noise_texture(normal_map: bool) -> NoiseTexture2D:
