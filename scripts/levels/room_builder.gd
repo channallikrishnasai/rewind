@@ -33,16 +33,24 @@ func floor_material() -> ShaderMaterial:
 ## One floor material for every room (so effects can pulse the grid).
 static func shared_floor_material() -> ShaderMaterial:
 	if _floor_material == null:
-		_floor_material = ShaderMaterial.new()
-		_floor_material.shader = FLOOR_SHADER
+		_floor_material = _surface(FLOOR_SHADER)
 	return _floor_material
 
 
 func wall_material() -> ShaderMaterial:
 	if _wall_material == null:
-		_wall_material = ShaderMaterial.new()
-		_wall_material.shader = WALL_SHADER
+		_wall_material = _surface(WALL_SHADER)
 	return _wall_material
+
+
+static func _surface(shader: Shader) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	if not Scenery.is_phone():
+		material.shader = Scenery.rich_shader(shader)
+		material.set_shader_parameter("detail", Scenery.noise_texture(false))
+		material.set_shader_parameter("detail_normal", Scenery.noise_texture(true))
+	return material
 
 
 ## A solid box. Pass material = null for an invisible one.
@@ -94,9 +102,13 @@ func shell(half_width: float, z_front: float, z_back: float, with_floor := true)
 	_rect(-x, x, z_front, z_front + 0.5, 0.0, 0.25, wall_material(), false)
 	_architecture(half_width, z_front, z_back)
 	# Drifting dust in the air: depth and atmosphere for a few dozen sprites.
-	var dust := Effects.motes(Palette.CYAN.lightened(0.3), 36, Vector3(x, 1.4, (z_front - z_back) / 2), 0.12, 0.04)
+	var dust_area := Vector3(x, 1.4, (z_front - z_back) / 2)
+	var dust_color := Palette.CYAN.lightened(0.3)
+	var dust: Node3D = Scenery.dust(dust_color, dust_area) if Scenery.enabled() else Effects.motes(dust_color, 36, dust_area, 0.12, 0.04)
 	dust.position = Vector3(0, 1.5, (z_front + z_back) / 2)
 	world.add_child(dust)
+	if Scenery.enabled():
+		Scenery.add_to_room(world, half_width, z_front, z_back)
 	var invisible := _rect(-x, x, z_front, z_front + 0.5, 0.0, 6.0, null) as StaticBody3D
 	invisible.collision_layer = 1 << (INVISIBLE_LAYER - 1)
 
@@ -134,7 +146,7 @@ func _architecture(half_width: float, z_front: float, z_back: float) -> void:
 		cylinder.top_radius = 0.09
 		cylinder.bottom_radius = 0.09
 		cylinder.height = length + 1.0
-		cylinder.radial_segments = 8
+		cylinder.radial_segments = Scenery.segments(8)
 		pipe.mesh = cylinder
 		pipe.material_override = metal
 		pipe.rotation.x = PI / 2
@@ -169,7 +181,7 @@ func _architecture(half_width: float, z_front: float, z_back: float) -> void:
 		column.top_radius = 1.0 + (i % 3) * 0.5
 		column.bottom_radius = column.top_radius * 1.15
 		column.height = 8.0 + (i % 2) * 3.0  # tops stay near floor level: depth without blocking the view
-		column.radial_segments = 12
+		column.radial_segments = Scenery.segments(12)
 		tower.mesh = column
 		tower.material_override = tower_metal
 		var tx := spot.x * (half_width + 7.0 + (i % 2) * 4.0)
@@ -182,7 +194,7 @@ func _architecture(half_width: float, z_front: float, z_back: float) -> void:
 			band_mesh.top_radius = column.top_radius * 1.04
 			band_mesh.bottom_radius = column.top_radius * 1.04
 			band_mesh.height = 0.12
-			band_mesh.radial_segments = 12
+			band_mesh.radial_segments = Scenery.segments(12)
 			ring.mesh = band_mesh
 			ring.material_override = Palette.mat(Palette.ECHO_BLUE if (i + band) % 3 else Palette.VIOLET, 1.4)
 			ring.position = Vector3(tx, -7.5 + band * 2.6 + (i % 2), tz)

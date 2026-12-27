@@ -28,6 +28,7 @@ func _ready() -> void:
 	light.omni_range = 5.5
 	light.position.y = 1.2
 	add_child(light)
+	Scenery.lens_streak(self, Color(0.45, 0.7, 1.0, 0.5), 7.0, Vector3(0, 1.2, 0))
 	var rising := Effects.motes(Palette.WHITE, 24, Vector3(size.x * 0.35, 0.2, size.z * 0.35), 0.9, 0.07)
 	rising.position.y = 0.2
 	add_child(rising)

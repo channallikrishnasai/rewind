@@ -385,6 +385,16 @@ func apply_settings() -> void:
 	_environment.glow_enabled = not low
 	_environment.fog_enabled = not low
 	_sun.shadow_enabled = not low
+	# ACES film response and a light colour grade, with the other PC and browser extras.
+	# The browser renderer turns this blue palette purple under ACES, so it stays on Filmic.
+	var rich := Scenery.enabled()
+	var aces := rich and RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	_environment.tonemap_mode = Environment.TONE_MAPPER_ACES if aces else Environment.TONE_MAPPER_FILMIC
+	_environment.tonemap_exposure = 1.35 if aces else 1.0
+	_environment.ambient_light_energy = 1.15 if aces else 0.8  # ACES darkens the shadows
+	_environment.adjustment_enabled = rich
+	_environment.adjustment_contrast = 0.97
+	_environment.adjustment_saturation = 0.88
 	var window := DisplayServer.window_get_size()
 	# Browsers get the phone pixel budget: a laptop at 2880x1418 ran the web build at 29 FPS.
 	var limited := OS.has_feature("mobile") or OS.has_feature("web")

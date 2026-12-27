@@ -5,6 +5,11 @@ uniform vec3 base_color : source_color = vec3(0.07, 0.1, 0.2);
 uniform vec3 line_color : source_color = vec3(0.1, 0.85, 0.95);
 uniform float line_strength = 0.35;
 
+#ifdef RICH
+uniform sampler2D detail : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D detail_normal : repeat_enable, filter_linear_mipmap_anisotropic;
+#endif
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -25,5 +30,14 @@ void fragment() {
 	ALBEDO = mix(sides, base_color * (0.8 + 0.4 * h) * (1.0 - 0.5 * bevel), up);
 	METALLIC = 0.45;
 	ROUGHNESS = mix(0.55, 0.3 + 0.25 * h, up);
+#ifdef RICH
+	// Polished tiles with worn, duller patches: they mirror the room's lights.
+	float wear = texture(detail, world_pos.xz * 0.5).r;
+	vec2 bump = (texture(detail_normal, world_pos.xz * 0.6).xy - 0.5) * 0.08 * up;
+	NORMAL = normalize((VIEW_MATRIX * vec4(world_normal + vec3(bump.x, 0.0, bump.y), 0.0)).xyz);
+	ALBEDO *= 1.2 + 0.15 * wear;
+	METALLIC = mix(0.45, 0.5, up);
+	ROUGHNESS = mix(ROUGHNESS, clamp(0.08 + 0.12 * h + smoothstep(0.35, 0.75, wear) * 0.25 + 0.3 * bevel, 0.05, 1.0), up);
+#endif
 	EMISSION = line_color * line * line_strength;
 }

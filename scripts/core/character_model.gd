@@ -424,7 +424,7 @@ static func _capsule(radius: float, height: float) -> Mesh:
 		var m := CapsuleMesh.new()
 		m.radius = radius
 		m.height = height
-		m.radial_segments = 12
+		m.radial_segments = Scenery.segments(12)
 		m.rings = 3
 		return m)
 
@@ -434,8 +434,8 @@ static func _sphere(radius: float) -> Mesh:
 		var m := SphereMesh.new()
 		m.radius = radius
 		m.height = radius * 2
-		m.radial_segments = 14
-		m.rings = 7
+		m.radial_segments = Scenery.segments(14)
+		m.rings = Scenery.segments(7)
 		return m)
 
 
@@ -452,7 +452,7 @@ static func _cylinder(radius: float, height: float) -> Mesh:
 		m.top_radius = radius
 		m.bottom_radius = radius
 		m.height = height
-		m.radial_segments = 14
+		m.radial_segments = Scenery.segments(14)
 		m.rings = 1
 		return m)
 
@@ -462,6 +462,6 @@ static func _torus(inner: float, outer: float) -> Mesh:
 		var m := TorusMesh.new()
 		m.inner_radius = inner
 		m.outer_radius = outer
-		m.rings = 18
-		m.ring_segments = 6
+		m.rings = Scenery.segments(18)
+		m.ring_segments = Scenery.segments(6)
 		return m)

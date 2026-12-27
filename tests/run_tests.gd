@@ -1161,6 +1161,27 @@ func test_stopping_settles_feet_with_steps_not_skating() -> String:
 	return ""
 
 
+func test_scenery_is_looks_only_and_off_on_low_quality() -> String:
+	var before: String = Settings.get_value("quality", "high")
+	Settings.set_value("quality", "high")
+	var rich := Awakening.build_room(0)
+	Settings.set_value("quality", "low")
+	var plain := Awakening.build_room(0)
+	Settings.set_value("quality", before)
+	var error := ""
+	if rich.find_children("City", "", true, false).size() != 1:
+		error = "High quality has no skyline"
+	elif not plain.find_children("City", "", true, false).is_empty() \
+			or not plain.find_children("*", "ReflectionProbe", true, false).is_empty():
+		error = "Low quality still builds the extras"
+	elif rich.find_children("*", "CollisionShape3D", true, false).size() \
+			!= plain.find_children("*", "CollisionShape3D", true, false).size():
+		error = "scenery added collision"
+	rich.free()
+	plain.free()
+	return error
+
+
 func test_adaptive_scale_steps_down_and_back() -> String:
 	var base := 0.6
 	var down := Game.adaptive_scale(base, base, 34.0)
