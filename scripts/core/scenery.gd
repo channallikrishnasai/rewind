@@ -11,7 +11,7 @@ static func enabled() -> bool:
 
 
 static func is_phone() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	return OS.has_feature("mobile") or OS.has_feature("web")  # browsers froze for a minute compiling the extras
 
 
 ## Round meshes get twice the sides here.
