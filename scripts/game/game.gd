@@ -386,7 +386,8 @@ func apply_settings() -> void:
 	_environment.fog_enabled = not low
 	_sun.shadow_enabled = not low
 	var window := DisplayServer.window_get_size()
-	_base_scale = render_scale(window.x * window.y, OS.has_feature("mobile"), low)
+	var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	_base_scale = render_scale(window.x * window.y, phone, low)
 	get_viewport().scaling_3d_scale = _base_scale
 	Engine.max_fps = 30 if low else 60
 	if world:
